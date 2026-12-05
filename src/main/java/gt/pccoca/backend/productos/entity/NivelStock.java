@@ -1,6 +1,8 @@
 package gt.pccoca.backend.productos.entity;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
+import java.util.Arrays;
 
 /** Semáforo: ok = alto (verde), bajo = medio (naranja), critico = bajo o agotado (rojo). */
 public enum NivelStock {
@@ -18,6 +20,12 @@ public enum NivelStock {
 	@JsonValue
 	public String valor() {
 		return valor;
+	}
+
+	@JsonCreator
+	public static NivelStock desde(String valor) {
+		return Arrays.stream(values()).filter(n -> n.valor.equals(valor)).findFirst()
+				.orElseThrow(() -> new IllegalArgumentException("Nivel desconocido"));
 	}
 
 	/** Rojo con {@code bajo} o menos (o agotado); naranja con {@code medio} o menos; si no, verde. */
