@@ -57,7 +57,7 @@ public abstract class PruebaProductos extends PruebaApi {
 		if (foto != null) {
 			peticion.file(new MockMultipartFile("foto", "foto.png", "image/png", foto));
 		}
-		return mvc.perform(con(token, peticion));
+		return mvc.perform(peticion.header("Authorization", "Bearer " + token));
 	}
 
 	protected ResultActions editar(String token, UUID id, String datos, byte[] foto, String consulta)
@@ -69,7 +69,7 @@ public abstract class PruebaProductos extends PruebaApi {
 		if (foto != null) {
 			peticion.file(new MockMultipartFile("foto", "foto.png", "image/png", foto));
 		}
-		return mvc.perform(con(token, peticion));
+		return mvc.perform(peticion.header("Authorization", "Bearer " + token));
 	}
 
 	/** Crea y devuelve el id. */
