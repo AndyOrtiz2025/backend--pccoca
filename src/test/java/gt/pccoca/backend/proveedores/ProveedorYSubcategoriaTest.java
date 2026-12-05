@@ -106,7 +106,7 @@ class ProveedorYSubcategoriaTest extends PruebaProductos {
 		// No puede guardar uno que solo surta lo del otro (dejaría de verlo).
 		mvc.perform(conJson(paola, post("/api/v1/proveedores"), "{\"nombre\":\"Solo tecno\",\"surte\":[\"tecnologia\"]}"))
 				.andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.fields.surte").value("Elige qué surte"));
+				.andExpect(jsonPath("$.fields.surte").value("Marca al menos una de tus categorías"));
 	}
 
 	@Test

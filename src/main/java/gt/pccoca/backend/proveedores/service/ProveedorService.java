@@ -174,8 +174,10 @@ public class ProveedorService {
 			}
 		}
 		// Tiene que surtir algo de quien lo guarda; si no, dejaría de verlo.
-		if (surte.isEmpty() || surte.stream().noneMatch(c -> c.laAdministra(yo.rol()))) {
+		if (surte.isEmpty()) {
 			f.put("surte", "Elige qué surte");
+		} else if (surte.stream().noneMatch(c -> c.laAdministra(yo.rol()))) {
+			f.put("surte", "Marca al menos una de tus categorías");
 		}
 		if (!f.isEmpty()) {
 			throw new FieldValidationException(f);
