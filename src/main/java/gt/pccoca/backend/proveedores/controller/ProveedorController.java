@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Proveedores: solo Paola y Oscar. */
+/** Proveedores: solo Paola y Oscar, cada uno los que surten sus categorías. */
 @RestController
 @RequestMapping("/api/v1/proveedores")
 @PreAuthorize("hasAnyRole('PAOLA', 'OSCAR')")
@@ -38,13 +38,13 @@ public class ProveedorController {
 
 	/** Los activos (para elegir en el producto y en las compras). */
 	@GetMapping
-	public List<ProveedorResponse> activos() {
-		return proveedores.activos();
+	public List<ProveedorResponse> activos(@AuthenticationPrincipal UsuarioActual yo) {
+		return proveedores.activos(yo);
 	}
 
 	@GetMapping("/resumen")
-	public List<ResumenProveedor> resumen() {
-		return proveedores.resumen();
+	public List<ResumenProveedor> resumen(@AuthenticationPrincipal UsuarioActual yo) {
+		return proveedores.resumen(yo);
 	}
 
 	@GetMapping("/productos")
@@ -58,18 +58,21 @@ public class ProveedorController {
 	}
 
 	@PostMapping
-	public ResponseEntity<ProveedorResponse> crear(@RequestBody ProveedorRequest datos) {
-		return ResponseEntity.status(HttpStatus.CREATED).body(proveedores.crear(datos));
+	public ResponseEntity<ProveedorResponse> crear(@AuthenticationPrincipal UsuarioActual yo,
+			@RequestBody ProveedorRequest datos) {
+		return ResponseEntity.status(HttpStatus.CREATED).body(proveedores.crear(yo, datos));
 	}
 
 	@PatchMapping("/{id}")
-	public ProveedorResponse editar(@PathVariable UUID id, @RequestBody ProveedorRequest datos) {
-		return proveedores.editar(id, datos);
+	public ProveedorResponse editar(@AuthenticationPrincipal UsuarioActual yo, @PathVariable UUID id,
+			@RequestBody ProveedorRequest datos) {
+		return proveedores.editar(yo, id, datos);
 	}
 
 	@PostMapping("/{id}/activo")
-	public ResponseEntity<Void> cambiarActivo(@PathVariable UUID id, @Valid @RequestBody ActivoRequest datos) {
-		proveedores.cambiarActivo(id, datos.activo());
+	public ResponseEntity<Void> cambiarActivo(@AuthenticationPrincipal UsuarioActual yo, @PathVariable UUID id,
+			@Valid @RequestBody ActivoRequest datos) {
+		proveedores.cambiarActivo(yo, id, datos.activo());
 		return ResponseEntity.noContent().build();
 	}
 }

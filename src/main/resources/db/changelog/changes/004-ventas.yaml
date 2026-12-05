@@ -1,0 +1,69 @@
+# Ventas: comprobantes (correlativo 000001) y sus líneas con copia del producto de ese día y el
+# costo real de lo que salió (por lotes), para que la ganancia del reporte no cambie después.
+databaseChangeLog:
+
+  - changeSet:
+      id: 004-01-comprobante
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              CREATE TABLE comprobante (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                numero VARCHAR(10) NOT NULL,
+                fecha TIMESTAMPTZ NOT NULL,
+                usuario_id UUID NOT NULL,
+                usuario VARCHAR(20) NOT NULL,
+                atendio VARCHAR(60) NOT NULL,
+                subtotal NUMERIC(12,2),
+                vale_monto NUMERIC(12,2),
+                vale_autorizo VARCHAR(10),
+                vale_motivo VARCHAR(150),
+                total NUMERIC(12,2) NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_comprobante PRIMARY KEY (id),
+                CONSTRAINT uk_comprobante_numero UNIQUE (numero),
+                CONSTRAINT fk_comprobante_usuario FOREIGN KEY (usuario_id) REFERENCES usuario (id),
+                CONSTRAINT ck_comprobante_total CHECK (total >= 0),
+                CONSTRAINT ck_comprobante_vale CHECK (
+                  (vale_monto IS NULL AND vale_autorizo IS NULL AND vale_motivo IS NULL AND subtotal IS NULL)
+                  OR (vale_monto > 0 AND vale_autorizo IN ('Paola', 'Oscar') AND vale_motivo IS NOT NULL
+                      AND subtotal IS NOT NULL AND total = subtotal - vale_monto))
+              );
+              CREATE INDEX idx_comprobante_fecha ON comprobante (fecha);
+              CREATE INDEX idx_comprobante_usuario ON comprobante (usuario_id, fecha);
+
+  - changeSet:
+      id: 004-02-linea-comprobante
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              CREATE TABLE linea_comprobante (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                comprobante_id UUID NOT NULL,
+                orden INT NOT NULL,
+                producto_id UUID NOT NULL,
+                codigo VARCHAR(8) NOT NULL,
+                nombre VARCHAR(120) NOT NULL,
+                presentacion VARCHAR(8) NOT NULL,
+                nombre_paquete VARCHAR(20),
+                nombre_unidad VARCHAR(20),
+                cantidad INT NOT NULL,
+                precio_unitario NUMERIC(12,2) NOT NULL,
+                subtotal NUMERIC(12,2) NOT NULL,
+                descuento NUMERIC(12,2),
+                costo_unitario NUMERIC(12,2),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_linea_comprobante PRIMARY KEY (id),
+                CONSTRAINT uk_linea_comprobante_orden UNIQUE (comprobante_id, orden),
+                CONSTRAINT fk_linea_comprobante_comprobante FOREIGN KEY (comprobante_id) REFERENCES comprobante (id),
+                CONSTRAINT fk_linea_comprobante_producto FOREIGN KEY (producto_id) REFERENCES producto (id),
+                CONSTRAINT ck_linea_comprobante_presentacion CHECK (presentacion IN ('unidad', 'paquete')),
+                CONSTRAINT ck_linea_comprobante_cantidad CHECK (cantidad > 0),
+                CONSTRAINT ck_linea_comprobante_montos CHECK (precio_unitario >= 0 AND subtotal >= 0
+                  AND (descuento IS NULL OR (descuento > 0 AND descuento <= subtotal)))
+              );
+              CREATE INDEX idx_linea_comprobante_producto ON linea_comprobante (producto_id);

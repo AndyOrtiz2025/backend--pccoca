@@ -6,3 +6,5 @@ databaseChangeLog:
       file: db/changelog/changes/002-usuarios.yaml
   - include:
       file: db/changelog/changes/003-productos.yaml
+  - include:
+      file: db/changelog/changes/004-ventas.yaml

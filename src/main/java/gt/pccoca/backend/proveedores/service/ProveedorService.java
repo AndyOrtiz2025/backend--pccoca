@@ -29,8 +29,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Proveedores (Paola y Oscar). Nunca se borran: se inactivan. Las compras, los reclamos y los
- * pedidos se agregan en el PR de compras sobre esta misma tabla.
+ * Proveedores (Paola y Oscar). Cada uno ve los que surten SUS categorías (Paola: Librería y
+ * Varios; Oscar: Tecnología); los que surten de las dos los ven ambos. Lo del otro responde 404.
+ * Nunca se borran: se inactivan. Las compras, los reclamos y los pedidos se agregan en el PR de
+ * compras sobre esta misma tabla.
  */
 @Service
 public class ProveedorService {
@@ -49,20 +51,24 @@ public class ProveedorService {
 
 	/** Los activos, para elegir en el producto y en las compras. */
 	@Transactional(readOnly = true)
-	public List<ProveedorResponse> activos() {
-		return ordenados(proveedores.findByActivoTrue()).stream().map(ProveedorResponse::de).toList();
+	public List<ProveedorResponse> activos(UsuarioActual yo) {
+		return ordenados(proveedores.findByActivoTrue()).stream()
+				.filter(p -> esSuyo(yo, p))
+				.map(ProveedorResponse::de)
+				.toList();
 	}
 
 	@Transactional(readOnly = true)
-	public List<ResumenProveedor> resumen() {
+	public List<ResumenProveedor> resumen(UsuarioActual yo) {
 		return ordenados(proveedores.findAll()).stream()
+				.filter(p -> esSuyo(yo, p))
 				.map(p -> ResumenProveedor.sinCompras(ProveedorResponse.de(p)))
 				.toList();
 	}
 
 	@Transactional(readOnly = true)
 	public DetalleProveedor detalle(UsuarioActual yo, UUID id) {
-		Proveedor proveedor = existente(id);
+		Proveedor proveedor = suyo(yo, id);
 		return new DetalleProveedor(ResumenProveedor.sinCompras(ProveedorResponse.de(proveedor)), List.of(), List.of(),
 				0, (int) productos.countByProveedorId(id), List.of(), productosDe(proveedor, Categoria.de(yo.rol())));
 	}
@@ -73,34 +79,44 @@ public class ProveedorService {
 		List<Categoria> categorias = Categoria.de(yo.rol());
 		Map<UUID, List<ProductoDeProveedor>> mapa = new LinkedHashMap<>();
 		for (Proveedor p : ordenados(proveedores.findByActivoTrue())) {
-			mapa.put(p.getId(), productosDe(p, categorias));
+			if (esSuyo(yo, p)) {
+				mapa.put(p.getId(), productosDe(p, categorias));
+			}
 		}
 		return mapa;
 	}
 
 	@Transactional
-	public ProveedorResponse crear(ProveedorRequest datos) {
+	public ProveedorResponse crear(UsuarioActual yo, ProveedorRequest datos) {
 		Proveedor proveedor = new Proveedor();
-		aplicar(proveedor, datos, null);
+		aplicar(yo, proveedor, datos, null);
 		return ProveedorResponse.de(proveedores.save(proveedor));
 	}
 
 	/** Los campos opcionales que se dejan vacíos se borran. */
 	@Transactional
-	public ProveedorResponse editar(UUID id, ProveedorRequest datos) {
-		Proveedor proveedor = existente(id);
-		aplicar(proveedor, datos, id);
+	public ProveedorResponse editar(UsuarioActual yo, UUID id, ProveedorRequest datos) {
+		Proveedor proveedor = suyo(yo, id);
+		aplicar(yo, proveedor, datos, id);
 		return ProveedorResponse.de(proveedor);
 	}
 
 	/** Inactivar (deja de salir al registrar compras y en el producto) o reactivar. */
 	@Transactional
-	public void cambiarActivo(UUID id, boolean activo) {
-		existente(id).setActivo(activo);
+	public void cambiarActivo(UsuarioActual yo, UUID id, boolean activo) {
+		suyo(yo, id).setActivo(activo);
 	}
 
-	private Proveedor existente(UUID id) {
-		return proveedores.findById(id).orElseThrow(() -> BusinessException.notFound("Ese proveedor ya no existe"));
+	/** ¿Surte alguna de las categorías de este admin? */
+	public static boolean esSuyo(UsuarioActual yo, Proveedor p) {
+		return p.getSurte().stream().anyMatch(c -> c.laAdministra(yo.rol()));
+	}
+
+	/** El proveedor, si surte algo de este admin; si no existe o no le toca: 404. */
+	private Proveedor suyo(UsuarioActual yo, UUID id) {
+		return proveedores.findById(id)
+				.filter(p -> esSuyo(yo, p))
+				.orElseThrow(() -> BusinessException.notFound("Ese proveedor ya no existe"));
 	}
 
 	/**
@@ -121,7 +137,7 @@ public class ProveedorService {
 				p.unidadesTotales() <= 0, List.of());
 	}
 
-	private void aplicar(Proveedor p, ProveedorRequest d, UUID excluir) {
+	private void aplicar(UsuarioActual yo, Proveedor p, ProveedorRequest d, UUID excluir) {
 		Map<String, String> f = new LinkedHashMap<>();
 		String nombre = Textos.limpiar(d.nombre());
 		if (nombre == null || nombre.length() < 2) {
@@ -157,8 +173,11 @@ public class ProveedorService {
 				f.put("surte", "Elige qué surte");
 			}
 		}
+		// Tiene que surtir algo de quien lo guarda; si no, dejaría de verlo.
 		if (surte.isEmpty()) {
 			f.put("surte", "Elige qué surte");
+		} else if (surte.stream().noneMatch(c -> c.laAdministra(yo.rol()))) {
+			f.put("surte", "Marca al menos una de tus categorías");
 		}
 		if (!f.isEmpty()) {
 			throw new FieldValidationException(f);

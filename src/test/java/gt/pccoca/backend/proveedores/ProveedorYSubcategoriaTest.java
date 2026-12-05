@@ -39,7 +39,7 @@ class ProveedorYSubcategoriaTest extends PruebaProductos {
 	@Test
 	void validaYNoRepiteNombres() throws Exception {
 		crearProveedor(paola, XELA);
-		mvc.perform(conJson(oscar, post("/api/v1/proveedores"), XELA.replace("Importadora Xela", "importadora  XELA")))
+		mvc.perform(conJson(paola, post("/api/v1/proveedores"), XELA.replace("Importadora Xela", "importadora  XELA")))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.message").value("Ya existe \"Importadora Xela\""));
 		mvc.perform(conJson(paola, post("/api/v1/proveedores"), "{\"nombre\":\"Otro\",\"nit\":\"abc\",\"surte\":[]}"))
@@ -84,6 +84,29 @@ class ProveedorYSubcategoriaTest extends PruebaProductos {
 				.andExpect(jsonPath("$['" + xela + "'][*].codigo", contains("TEC-0001")));
 		mvc.perform(con(paola, get("/api/v1/proveedores/" + UUID.randomUUID()))).andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.message").value("Ese proveedor ya no existe"));
+	}
+
+	@Test
+	void cadaAdminVeLosProveedoresDeSusCategorias() throws Exception {
+		UUID xela = crearProveedor(paola, XELA);
+		UUID tecno = crearProveedor(oscar, "{\"nombre\":\"TecnoHue\",\"surte\":[\"tecnologia\"]}");
+		UUID ambos = crearProveedor(oscar, "{\"nombre\":\"Distribuidora Todo\",\"surte\":[\"libreria\",\"tecnologia\"]}");
+
+		mvc.perform(con(paola, get("/api/v1/proveedores")))
+				.andExpect(jsonPath("$[*].nombre", contains("Distribuidora Todo", "Importadora Xela")));
+		mvc.perform(con(oscar, get("/api/v1/proveedores/resumen")))
+				.andExpect(jsonPath("$[*].nombre", contains("Distribuidora Todo", "TecnoHue")));
+		// Lo del otro no existe para él.
+		mvc.perform(con(oscar, get("/api/v1/proveedores/" + xela))).andExpect(status().isNotFound());
+		mvc.perform(conJson(paola, patch("/api/v1/proveedores/" + tecno), "{\"nombre\":\"X\",\"surte\":[\"libreria\"]}"))
+				.andExpect(status().isNotFound());
+		mvc.perform(conJson(paola, post("/api/v1/proveedores/" + tecno + "/activo"), "{\"activo\":false}"))
+				.andExpect(status().isNotFound());
+		mvc.perform(con(paola, get("/api/v1/proveedores/" + ambos))).andExpect(status().isOk());
+		// No puede guardar uno que solo surta lo del otro (dejaría de verlo).
+		mvc.perform(conJson(paola, post("/api/v1/proveedores"), "{\"nombre\":\"Solo tecno\",\"surte\":[\"tecnologia\"]}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fields.surte").value("Marca al menos una de tus categorías"));
 	}
 
 	@Test
