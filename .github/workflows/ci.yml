@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [development, main]
+  push:
+    branches: [development, main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  build:
+    name: Build y pruebas
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # SonarCloud necesita la historia para saber qué es código nuevo.
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+
+      # Compila, corre todas las pruebas (con PostgreSQL 16 real en Testcontainers) y genera
+      # el reporte de cobertura (target/site/jacoco).
+      - run: ./mvnw -B verify
+
+      # Análisis de calidad. Solo corre si el secreto SONAR_TOKEN está configurado en el repo.
+      - name: SonarCloud
+        if: env.SONAR_TOKEN != ''
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >
+          ./mvnw -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar
+          -Dsonar.host.url=https://sonarcloud.io
+          -Dsonar.organization=andyortiz2025
+          -Dsonar.projectKey=AndyOrtiz2025_backend--pccoca
+
+      # Si algo falla, los reportes de las pruebas se descargan desde la corrida.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: reportes-pruebas
+          path: target/surefire-reports/
+          retention-days: 7
+
+  secretos:
+    name: Escaneo de secretos
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Busca contraseñas, tokens o claves escritas por error (reglas en .gitleaks.toml).
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  dependencias:
+    name: Revisión de dependencias
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Falla si el PR agrega o actualiza una librería con una vulnerabilidad alta o crítica.
+      - uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: never

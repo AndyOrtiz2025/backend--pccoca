@@ -1,0 +1,12 @@
+# Producción (VPS con Docker Compose). Sin valores por defecto: si falta una variable, no arranca.
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  liquibase:
+    contexts: prod
+
+logging:
+  level:
+    root: INFO

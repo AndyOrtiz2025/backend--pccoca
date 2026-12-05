@@ -1,0 +1,4 @@
+# Un archivo por módulo. Un changeset ya subido NUNCA se edita: se corrige con otro nuevo.
+databaseChangeLog:
+  - include:
+      file: db/changelog/changes/001-base.yaml

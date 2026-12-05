@@ -1,0 +1,17 @@
+# Desarrollo local: base de datos del docker-compose.yml (puerto 5434).
+spring:
+  datasource:
+    password: ${DB_PASSWORD:pccoca}
+  liquibase:
+    contexts: dev
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+
+logging:
+  level:
+    gt.pccoca: DEBUG
