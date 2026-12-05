@@ -35,10 +35,10 @@ class ContadorDocumentoServiceTest extends PruebaIntegracion {
 
 	@Test
 	void losNumerosSalenSeguidosYConSuFormato() {
-		assertThat(transaccion.execute(t -> contador.siguienteNumero(TipoDocumento.COMPROBANTE))).isEqualTo("000001");
-		assertThat(transaccion.execute(t -> contador.siguienteNumero(TipoDocumento.COMPROBANTE))).isEqualTo("000002");
-		assertThat(transaccion.execute(t -> contador.siguienteNumero(TipoDocumento.DEVOLUCION))).isEqualTo("D-000001");
-		assertThat(transaccion.execute(t -> contador.siguienteNumero(TipoDocumento.PEDIDO))).isEqualTo("P-0001");
+		assertThat(numero(TipoDocumento.COMPROBANTE)).isEqualTo("000001");
+		assertThat(numero(TipoDocumento.COMPROBANTE)).isEqualTo("000002");
+		assertThat(numero(TipoDocumento.DEVOLUCION)).isEqualTo("D-000001");
+		assertThat(numero(TipoDocumento.PEDIDO)).isEqualTo("P-0001");
 	}
 
 	@Test
@@ -50,7 +50,7 @@ class ContadorDocumentoServiceTest extends PruebaIntegracion {
 			throw new IllegalStateException("Stock insuficiente");
 		})).isInstanceOf(IllegalStateException.class);
 
-		assertThat(transaccion.execute(t -> contador.siguiente(TipoDocumento.COMPROBANTE))).isEqualTo(2L);
+		assertThat(siguienteComprobante()).isEqualTo(2L);
 	}
 
 	@Test
@@ -75,6 +75,14 @@ class ContadorDocumentoServiceTest extends PruebaIntegracion {
 		}
 		assertThat(numeros).doesNotHaveDuplicates().hasSize(ventas);
 		assertThat(numeros).allMatch(n -> n >= 1 && n <= ventas);
+	}
+
+	private String numero(TipoDocumento tipo) {
+		return transaccion.execute(t -> contador.siguienteNumero(tipo));
+	}
+
+	private Long siguienteComprobante() {
+		return transaccion.execute(t -> contador.siguiente(TipoDocumento.COMPROBANTE));
 	}
 
 	@Test
