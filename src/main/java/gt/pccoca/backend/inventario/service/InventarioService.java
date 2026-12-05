@@ -96,6 +96,19 @@ public class InventarioService {
 				+ sueltas(p, p.getStockSueltas());
 	}
 
+	/** "18 unidades", "9 sueltas · 19 cajas" o "120 metros a la venta · 3 rollos en bodega". */
+	public static String describirStock(Producto p) {
+		String unidad = p.getNombreUnidad() == null || p.getNombreUnidad().isBlank() ? "Unidad" : p.getNombreUnidad().trim();
+		if (!p.esFraccionable()) {
+			return Textos.cantidadCon(unidad, p.getStockDisponible());
+		}
+		String cajas = Textos.cantidadCon(p.nombreDelPaquete(), p.getStockPaquetes());
+		if (!p.seVendeLaCaja()) {
+			return Textos.cantidadCon(unidad, p.getStockSueltas()) + " a la venta · " + cajas + " en bodega";
+		}
+		return sueltas(p, p.getStockSueltas()) + " · " + cajas;
+	}
+
 	/** "5 sueltas" o "120 metros sueltos". */
 	static String sueltas(Producto p, int cantidad) {
 		String unidad = p.getNombreUnidad();

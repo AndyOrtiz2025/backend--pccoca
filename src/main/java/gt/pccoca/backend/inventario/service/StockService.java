@@ -107,6 +107,51 @@ public class StockService {
 	}
 
 	/**
+	 * Mete stock (compra, reposición del proveedor): suma a su presentación y lo anota en el
+	 * historial. El producto ya debe venir bloqueado. Los lotes y el costo los maneja la compra.
+	 */
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void meter(Producto p, Presentacion presentacion, int cantidad, TipoMovimiento tipo, String detalle,
+			BigDecimal costo, UsuarioActual yo) {
+		if (cantidad <= 0) {
+			return;
+		}
+		sumar(p, presentacion, cantidad);
+		boolean paquete = presentacion == Presentacion.PAQUETE;
+		registrar(p, tipo, detalle, presentacion, cantidad, paquete ? 0 : cantidad, paquete ? cantidad : 0, costo, yo);
+	}
+
+	/** Suma lo que llegó bueno, en su presentación. */
+	static void sumar(Producto p, Presentacion presentacion, int cantidad) {
+		if (!p.esFraccionable()) {
+			if (presentacion == Presentacion.PAQUETE) {
+				throw BusinessException.conflict("SIN_PAQUETE", p.getNombre() + " no se maneja por caja");
+			}
+			p.setStockDisponible(p.getStockDisponible() + cantidad);
+		} else if (presentacion == Presentacion.PAQUETE) {
+			p.setStockPaquetes(p.getStockPaquetes() + cantidad);
+		} else {
+			p.setStockSueltas(p.getStockSueltas() + cantidad);
+		}
+	}
+
+	/**
+	 * Entra una compra con costo por unidad {@code costoNuevo}: lo que ya había al costo anterior
+	 * pasa a ser un lote viejo (si el costo cambió), para venderse primero. Se llama ANTES de
+	 * sumar lo comprado al stock.
+	 */
+	public static void guardarLoteAnterior(Producto p, BigDecimal costoNuevo) {
+		recortarLotes(p);
+		if (p.getCosto() == null || p.getCosto().compareTo(costoNuevo) == 0) {
+			return;
+		}
+		int alCostoActual = p.unidadesTotales() - p.unidadesAnteriores();
+		if (alCostoActual > 0) {
+			p.getLotes().add(new Lote(alCostoActual, p.getCosto()));
+		}
+	}
+
+	/**
 	 * Cada presentación descuenta de su propio contador; nunca abre cajas sola. Mismos mensajes
 	 * que el front (lib/reglas/inventario.ts).
 	 */
