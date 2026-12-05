@@ -1,4 +1,4 @@
-# Base de datos para desarrollo local: docker compose up -d
+# Base de datos y correo para desarrollo local: docker compose up -d
 # Usa el puerto 5434 para no chocar con otros proyectos (OmniRetail usa el 5433).
 name: pccoca
 
@@ -21,6 +21,15 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # Correos de desarrollo (recuperar contraseña): se ven en http://localhost:8026
+  # Puertos 1026 y 8026 para no chocar con el Mailpit de OmniRetail (1025 y 8025).
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: pccoca-mailpit
+    ports:
+      - "127.0.0.1:1026:1025"
+      - "127.0.0.1:8026:8025"
 
 volumes:
   pgdata:
