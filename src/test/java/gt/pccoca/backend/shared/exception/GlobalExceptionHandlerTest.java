@@ -1,5 +1,6 @@
 package gt.pccoca.backend.shared.exception;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -191,5 +192,12 @@ class GlobalExceptionHandlerTest {
 		mvc.perform(post("/prueba/stock"))
 				.andExpect(status().isMethodNotAllowed())
 				.andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"));
+	}
+
+	@Test
+	void loQueVaAlLogNoTraeSaltosDeLinea() {
+		assertThat(GlobalExceptionHandler.limpiar("/ventas\r\nINFO falso"))
+				.isEqualTo("/ventas__INFO falso");
+		assertThat(GlobalExceptionHandler.limpiar(null)).isNull();
 	}
 }

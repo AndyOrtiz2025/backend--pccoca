@@ -171,7 +171,7 @@ public class GlobalExceptionHandler {
 
 	/** Quita saltos de línea de lo que escribe el usuario antes de ponerlo en el log. */
 	static String limpiar(String texto) {
-		return texto == null ? null : texto.replaceAll("[\\r\\n]", "_");
+		return texto == null ? null : texto.replace('\n', '_').replace('\r', '_');
 	}
 
 	private static String mensaje(String texto) {
