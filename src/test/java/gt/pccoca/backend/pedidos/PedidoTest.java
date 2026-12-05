@@ -48,7 +48,7 @@ class PedidoTest extends PruebaCompras {
 		return "{\"fecha\":\"" + hoy() + "\",\"factura\":\"ENV-9\",\"lineas\":[" + String.join(",", lineas) + "]}";
 	}
 
-	private JsonNode crear(String token, String cuerpo) throws Exception {
+	private JsonNode crearPedido(String token, String cuerpo) throws Exception {
 		return leer(mvc.perform(conJson(token, post("/api/v1/pedidos"), cuerpo)).andExpect(status().isCreated()));
 	}
 
@@ -58,7 +58,7 @@ class PedidoTest extends PruebaCompras {
 
 	@Test
 	void crearConProductosYUnoQueTodaviaNoTenemos() throws Exception {
-		JsonNode p = crear(paola, pedido(xela, deProducto(cuaderno, 50), nuevo("Goma nueva", 10)));
+		JsonNode p = crearPedido(paola, pedido(xela, deProducto(cuaderno, 50), nuevo("Goma nueva", 10)));
 		assertThat(p.get("numero").asString()).isEqualTo("P-0001");
 		assertThat(p.get("lineas").size()).isEqualTo(2);
 		String id = p.get("id").asString();
@@ -88,7 +88,7 @@ class PedidoTest extends PruebaCompras {
 
 	@Test
 	void revisarElPaqueteRegistraLaCompraYLoQueFaltaSigue() throws Exception {
-		JsonNode p = crear(paola, pedido(xela, deProducto(cuaderno, 50), nuevo("Goma nueva", 10)));
+		JsonNode p = crearPedido(paola, pedido(xela, deProducto(cuaderno, 50), nuevo("Goma nueva", 10)));
 		String id = p.get("id").asString();
 		String lineaCuaderno = p.get("lineas").get(0).get("id").asString();
 		String lineaGoma = p.get("lineas").get(1).get("id").asString();
@@ -125,7 +125,7 @@ class PedidoTest extends PruebaCompras {
 
 	@Test
 	void noEsperarElRestoCompletaLaLineaYCancelarLaQuita() throws Exception {
-		JsonNode p = crear(paola, pedido(xela, deProducto(cuaderno, 50), nuevo("Goma nueva", 10)));
+		JsonNode p = crearPedido(paola, pedido(xela, deProducto(cuaderno, 50), nuevo("Goma nueva", 10)));
 		String id = p.get("id").asString();
 		String lineaCuaderno = p.get("lineas").get(0).get("id").asString();
 		String lineaGoma = p.get("lineas").get(1).get("id").asString();
@@ -138,7 +138,7 @@ class PedidoTest extends PruebaCompras {
 
 	@Test
 	void soloSeEditaMientrasNoHaLlegadoNada() throws Exception {
-		JsonNode p = crear(paola, pedido(xela, deProducto(cuaderno, 50)));
+		JsonNode p = crearPedido(paola, pedido(xela, deProducto(cuaderno, 50)));
 		String id = p.get("id").asString();
 		UUID otro = crearProveedor(paola, "{\"nombre\":\"Distribuidora El Sol\",\"surte\":[\"libreria\"]}");
 		mvc.perform(conJson(paola, patch("/api/v1/pedidos/" + id), pedido(otro, deProducto(cuaderno, 5))))
@@ -162,7 +162,7 @@ class PedidoTest extends PruebaCompras {
 
 	@Test
 	void loQueFaltaSePasaAUnPedidoNuevo() throws Exception {
-		JsonNode p1 = crear(paola, pedido(xela, deProducto(cuaderno, 50)));
+		JsonNode p1 = crearPedido(paola, pedido(xela, deProducto(cuaderno, 50)));
 		String id1 = p1.get("id").asString();
 		String linea = p1.get("lineas").get(0).get("id").asString();
 		recibir(id1, revision(llego(linea, null, 20, false))).andExpect(status().isOk());
@@ -173,7 +173,7 @@ class PedidoTest extends PruebaCompras {
 
 		String traer = "{\"productoId\":\"" + cuaderno + "\",\"presentacion\":\"unidad\",\"cantidad\":30,"
 				+ "\"traerDe\":{\"pedidoId\":\"" + id1 + "\",\"lineaId\":\"" + linea + "\"}}";
-		JsonNode p2 = crear(paola, pedido(xela, traer));
+		JsonNode p2 = crearPedido(paola, pedido(xela, traer));
 		assertThat(p2.get("numero").asString()).isEqualTo("P-0002");
 		mvc.perform(con(paola, get("/api/v1/pedidos/" + id1)))
 				.andExpect(jsonPath("$.lineas[0].estado").value("movida"))
@@ -188,9 +188,9 @@ class PedidoTest extends PruebaCompras {
 
 	@Test
 	void cadaUnoVeSusPedidosYElNumeroEsUnoSolo() throws Exception {
-		String id = crear(paola, pedido(xela, deProducto(cuaderno, 5))).get("id").asString();
+		String id = crearPedido(paola, pedido(xela, deProducto(cuaderno, 5))).get("id").asString();
 		UUID usb = crearOk(oscar, simple("TEC-0001", "USB", 4).replace("libreria", "tecnologia"));
-		assertThat(crear(oscar, pedido(xela, deProducto(usb, 3))).get("numero").asString()).isEqualTo("P-0002");
+		assertThat(crearPedido(oscar, pedido(xela, deProducto(usb, 3))).get("numero").asString()).isEqualTo("P-0002");
 
 		mvc.perform(con(oscar, get("/api/v1/pedidos/" + id))).andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.message").value("Ese pedido ya no existe"));
@@ -205,7 +205,7 @@ class PedidoTest extends PruebaCompras {
 
 	@Test
 	void revisarDosVecesConLaMismaClaveCuentaUnaVez() throws Exception {
-		JsonNode p = crear(paola, pedido(xela, deProducto(cuaderno, 50)));
+		JsonNode p = crearPedido(paola, pedido(xela, deProducto(cuaderno, 50)));
 		String id = p.get("id").asString();
 		String cuerpo = revision(llego(p.get("lineas").get(0).get("id").asString(), null, 5, false));
 		for (int i = 0; i < 2; i++) {
