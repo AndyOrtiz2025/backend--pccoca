@@ -9,6 +9,7 @@ import gt.pccoca.backend.shared.exception.BusinessException;
 import gt.pccoca.backend.shared.money.Dinero;
 import gt.pccoca.backend.shared.security.UsuarioActual;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
@@ -75,7 +76,7 @@ public class PrecioService {
 
 	private static void mayoreoMasBarato(BigDecimal mayoreo, BigDecimal precio) {
 		if (mayoreo != null && mayoreo.compareTo(precio) >= 0) {
-			throw BusinessException.conflict(CODIGO, "El mayoreo (Q " + mayoreo.setScale(2)
+			throw BusinessException.conflict(CODIGO, "El mayoreo (Q " + mayoreo.setScale(2, RoundingMode.HALF_UP)
 					+ ") debe quedar más barato que el precio. Cámbialo desde Editar producto.");
 		}
 	}

@@ -3,6 +3,7 @@ package gt.pccoca.backend.proveedores.entity;
 import gt.pccoca.backend.productos.entity.Categoria;
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -23,8 +24,18 @@ public final class ListasBd {
 
 		@Override
 		public List<Integer> convertToEntityAttribute(String valor) {
-			return valor == null || valor.isBlank() ? List.of()
-					: Arrays.stream(valor.split(",")).map(Integer::valueOf).toList();
+			if (valor == null || valor.isBlank()) {
+				return List.of();
+			}
+			List<Integer> dias = new ArrayList<>();
+			for (String parte : valor.split(",")) {
+				try {
+					dias.add(Integer.valueOf(parte.strip()));
+				} catch (NumberFormatException ex) {
+					// Un valor raro en la base no tumba la pantalla: se ignora.
+				}
+			}
+			return List.copyOf(dias);
 		}
 	}
 

@@ -201,7 +201,7 @@ public final class ReglasProducto {
 		int mayor = codigos.stream()
 				.map(patron::matcher)
 				.filter(java.util.regex.Matcher::matches)
-				.mapToInt(m -> Integer.parseInt(m.group(1)))
+				.mapToInt(m -> numero(m.group(1)))
 				.max()
 				.orElse(0);
 		return categoria.prefijo() + "-" + String.format("%04d", mayor + 1);
@@ -233,6 +233,15 @@ public final class ReglasProducto {
 				.sorted(Comparator.comparing(ProductoParecido::igual).reversed())
 				.limit(5)
 				.toList();
+	}
+
+	/** "0070" → 70 (0 si no es un número). */
+	private static int numero(String digitos) {
+		try {
+			return Integer.parseInt(digitos);
+		} catch (NumberFormatException ex) {
+			return 0;
+		}
 	}
 
 	private static boolean parecido(String a, String b) {

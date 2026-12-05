@@ -20,7 +20,24 @@ public class ImagenService {
 		this.archivos = archivos;
 	}
 
-	public record Foto(String tipo, byte[] datos) {
+	/** La foto y su tipo. Clase (no record): un record con un arreglo compararía la referencia, no el contenido. */
+	public static final class Foto {
+
+		private final String tipo;
+		private final byte[] datos;
+
+		Foto(String tipo, byte[] datos) {
+			this.tipo = tipo;
+			this.datos = datos;
+		}
+
+		public String tipo() {
+			return tipo;
+		}
+
+		public byte[] datos() {
+			return datos.clone();
+		}
 	}
 
 	@Transactional(readOnly = true)
