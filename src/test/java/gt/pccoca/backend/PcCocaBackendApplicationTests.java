@@ -52,10 +52,21 @@ class PcCocaBackendApplicationTests extends PruebaIntegracion {
 	}
 
 	@Test
-	void unPostSinSesionTambienEs401YNoPideCsrf() throws Exception {
+	void unPostSinCookiesNiSesionEs401() throws Exception {
 		mvc.perform(post("/api/v1/ventas").contentType("application/json").content("{}"))
 				.andExpect(status().isUnauthorized())
 				.andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+	}
+
+	@Test
+	void unaEscrituraConCookiesSeRechazaPorqueSoloLaMandariaUnNavegador() throws Exception {
+		mvc.perform(post("/api/v1/ventas").header("Cookie", "pccoca_sesion=algo")
+				.contentType("application/json").content("{}"))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+		// Las lecturas con cookies no cambian nada: siguen el camino normal (401 sin sesión).
+		mvc.perform(get("/api/v1/productos").header("Cookie", "pccoca_sesion=algo"))
+				.andExpect(status().isUnauthorized());
 	}
 
 	@Test

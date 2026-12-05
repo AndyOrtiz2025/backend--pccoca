@@ -98,39 +98,39 @@ public class GlobalExceptionHandler {
 			MissingServletRequestParameterException.class, MissingServletRequestPartException.class,
 			MissingRequestHeaderException.class })
 	ResponseEntity<ApiError> solicitudIlegible(Exception ex, HttpServletRequest req) {
-		log.debug("Solicitud ilegible en {}: {}", req.getRequestURI(), ex.getMessage());
+		log.debug("Solicitud ilegible en {}: {}", limpiar(req.getRequestURI()), limpiar(ex.getMessage()));
 		return responder(HttpStatus.BAD_REQUEST, CodigosError.REQUEST_ERROR, CodigosError.MSG_SOLICITUD, req, null);
 	}
 
 	@ExceptionHandler(AuthenticationException.class)
-	ResponseEntity<ApiError> sinSesion(AuthenticationException ex, HttpServletRequest req) {
+	ResponseEntity<ApiError> sinSesion(HttpServletRequest req) {
 		return responder(HttpStatus.UNAUTHORIZED, CodigosError.UNAUTHORIZED, CodigosError.MSG_SIN_SESION, req, null);
 	}
 
 	@ExceptionHandler(AccessDeniedException.class)
-	ResponseEntity<ApiError> sinPermiso(AccessDeniedException ex, HttpServletRequest req) {
+	ResponseEntity<ApiError> sinPermiso(HttpServletRequest req) {
 		return responder(HttpStatus.FORBIDDEN, CodigosError.ACCESS_DENIED, CodigosError.MSG_SIN_PERMISO, req, null);
 	}
 
 	@ExceptionHandler(NoResourceFoundException.class)
-	ResponseEntity<ApiError> noExiste(NoResourceFoundException ex, HttpServletRequest req) {
+	ResponseEntity<ApiError> noExiste(HttpServletRequest req) {
 		return responder(HttpStatus.NOT_FOUND, CodigosError.NOT_FOUND, CodigosError.MSG_NO_ENCONTRADO, req, null);
 	}
 
 	@ExceptionHandler(HttpRequestMethodNotSupportedException.class)
-	ResponseEntity<ApiError> metodo(HttpRequestMethodNotSupportedException ex, HttpServletRequest req) {
+	ResponseEntity<ApiError> metodo(HttpServletRequest req) {
 		return responder(HttpStatus.METHOD_NOT_ALLOWED, CodigosError.METHOD_NOT_ALLOWED, CodigosError.MSG_METODO,
 				req, null);
 	}
 
 	@ExceptionHandler(HttpMediaTypeNotSupportedException.class)
-	ResponseEntity<ApiError> tipoContenido(HttpMediaTypeNotSupportedException ex, HttpServletRequest req) {
+	ResponseEntity<ApiError> tipoContenido(HttpServletRequest req) {
 		return responder(HttpStatus.UNSUPPORTED_MEDIA_TYPE, CodigosError.UNSUPPORTED_MEDIA_TYPE,
 				CodigosError.MSG_TIPO_CONTENIDO, req, null);
 	}
 
 	@ExceptionHandler(MaxUploadSizeExceededException.class)
-	ResponseEntity<ApiError> archivoGrande(MaxUploadSizeExceededException ex, HttpServletRequest req) {
+	ResponseEntity<ApiError> archivoGrande(HttpServletRequest req) {
 		return responder(HttpStatus.CONTENT_TOO_LARGE, CodigosError.ARCHIVO_MUY_GRANDE,
 				CodigosError.MSG_ARCHIVO_GRANDE, req, null);
 	}
@@ -142,7 +142,8 @@ public class GlobalExceptionHandler {
 	 */
 	@ExceptionHandler(DataIntegrityViolationException.class)
 	ResponseEntity<ApiError> integridad(DataIntegrityViolationException ex, HttpServletRequest req) {
-		log.warn("La base rechazó un cambio en {}: {}", req.getRequestURI(), ex.getMostSpecificCause().getMessage());
+		log.warn("La base rechazó un cambio en {}: {}", limpiar(req.getRequestURI()),
+				limpiar(ex.getMostSpecificCause().getMessage()));
 		if (SQLSTATE_UNIQUE.equals(sqlState(ex))) {
 			return responder(HttpStatus.CONFLICT, CodigosError.DUPLICATE_RESOURCE, CodigosError.MSG_DUPLICADO, req,
 					null);
@@ -152,7 +153,7 @@ public class GlobalExceptionHandler {
 
 	@ExceptionHandler(Exception.class)
 	ResponseEntity<ApiError> inesperado(Exception ex, HttpServletRequest req) {
-		log.error("Error inesperado en {} {}", req.getMethod(), req.getRequestURI(), ex);
+		log.error("Error inesperado en {} {}", limpiar(req.getMethod()), limpiar(req.getRequestURI()), ex);
 		return responder(HttpStatus.INTERNAL_SERVER_ERROR, CodigosError.INTERNAL_ERROR, CodigosError.MSG_INTERNO, req,
 				null);
 	}
@@ -166,6 +167,11 @@ public class GlobalExceptionHandler {
 			HttpServletRequest req, Map<String, String> campos) {
 		return ResponseEntity.status(status)
 				.body(ApiError.of(status, code, message, req.getRequestURI(), campos, Instant.now(clock)));
+	}
+
+	/** Quita saltos de línea de lo que escribe el usuario antes de ponerlo en el log. */
+	static String limpiar(String texto) {
+		return texto == null ? null : texto.replaceAll("[\\r\\n]", "_");
 	}
 
 	private static String mensaje(String texto) {
