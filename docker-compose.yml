@@ -1,0 +1,26 @@
+# Base de datos para desarrollo local: docker compose up -d
+# Usa el puerto 5434 para no chocar con otros proyectos (OmniRetail usa el 5433).
+name: pccoca
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: pccoca-postgres
+    environment:
+      POSTGRES_DB: pccoca
+      POSTGRES_USER: pccoca
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-pccoca}
+      TZ: UTC
+    ports:
+      # Solo desde esta computadora, nunca expuesto a la red.
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pccoca -d pccoca"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:

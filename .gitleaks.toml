@@ -1,0 +1,13 @@
+# Escaneo de secretos (gitleaks): usa las reglas por defecto y solo excluye datos de prueba que
+# no son secretos reales. Nunca agregues aquí un archivo con una clave de verdad.
+title = "PC Coca backend"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Datos de prueba y ejemplos (no son secretos reales)"
+paths = [
+  '''^\.env\.example$''',
+  '''^src/test/''',
+]
