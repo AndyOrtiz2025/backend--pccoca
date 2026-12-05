@@ -1,0 +1,175 @@
+# Compras al proveedor, reclamos por lo que llega dañado y pedidos (P-0001) con sus revisiones.
+# Cada compra, reclamo y pedido es de un admin (paola u oscar): así cada quien ve lo suyo aunque
+# el proveedor surta de las dos categorías.
+databaseChangeLog:
+
+  - changeSet:
+      id: 005-01-compra
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              CREATE TABLE compra (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                proveedor_id UUID NOT NULL,
+                admin VARCHAR(6) NOT NULL,
+                fecha TIMESTAMPTZ NOT NULL,
+                factura VARCHAR(40),
+                total NUMERIC(12,2) NOT NULL,
+                usuario_id UUID NOT NULL,
+                registrado_por VARCHAR(60) NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_compra PRIMARY KEY (id),
+                CONSTRAINT fk_compra_proveedor FOREIGN KEY (proveedor_id) REFERENCES proveedor (id),
+                CONSTRAINT fk_compra_usuario FOREIGN KEY (usuario_id) REFERENCES usuario (id),
+                CONSTRAINT ck_compra_admin CHECK (admin IN ('paola', 'oscar')),
+                CONSTRAINT ck_compra_total CHECK (total >= 0)
+              );
+              CREATE INDEX idx_compra_proveedor ON compra (proveedor_id, fecha);
+              CREATE INDEX idx_compra_admin_fecha ON compra (admin, fecha);
+
+  - changeSet:
+      id: 005-02-linea-compra
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              CREATE TABLE linea_compra (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                compra_id UUID NOT NULL,
+                orden INT NOT NULL,
+                producto_id UUID NOT NULL,
+                presentacion VARCHAR(8) NOT NULL,
+                cantidad INT NOT NULL,
+                danadas INT NOT NULL,
+                costo_unitario NUMERIC(12,2) NOT NULL,
+                subtotal NUMERIC(12,2) NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_linea_compra PRIMARY KEY (id),
+                CONSTRAINT uk_linea_compra_orden UNIQUE (compra_id, orden),
+                CONSTRAINT fk_linea_compra_compra FOREIGN KEY (compra_id) REFERENCES compra (id),
+                CONSTRAINT fk_linea_compra_producto FOREIGN KEY (producto_id) REFERENCES producto (id),
+                CONSTRAINT ck_linea_compra_presentacion CHECK (presentacion IN ('unidad', 'paquete')),
+                CONSTRAINT ck_linea_compra_cantidades CHECK (cantidad >= 0 AND danadas >= 0 AND cantidad + danadas > 0),
+                CONSTRAINT ck_linea_compra_montos CHECK (costo_unitario >= 0 AND subtotal >= 0)
+              );
+              CREATE INDEX idx_linea_compra_producto ON linea_compra (producto_id);
+
+  - changeSet:
+      id: 005-03-reclamo
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              CREATE TABLE reclamo (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                proveedor_id UUID NOT NULL,
+                admin VARCHAR(6) NOT NULL,
+                compra_id UUID,
+                devolucion_id UUID,
+                producto_id UUID NOT NULL,
+                presentacion VARCHAR(8) NOT NULL,
+                cantidad INT NOT NULL,
+                costo_unitario NUMERIC(12,2) NOT NULL,
+                motivo VARCHAR(120),
+                fecha TIMESTAMPTZ NOT NULL,
+                estado VARCHAR(12) NOT NULL,
+                resuelto_fecha TIMESTAMPTZ,
+                resuelto_por VARCHAR(60),
+                monto NUMERIC(12,2),
+                nota VARCHAR(200),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_reclamo PRIMARY KEY (id),
+                CONSTRAINT fk_reclamo_proveedor FOREIGN KEY (proveedor_id) REFERENCES proveedor (id),
+                CONSTRAINT fk_reclamo_compra FOREIGN KEY (compra_id) REFERENCES compra (id),
+                CONSTRAINT fk_reclamo_producto FOREIGN KEY (producto_id) REFERENCES producto (id),
+                CONSTRAINT ck_reclamo_admin CHECK (admin IN ('paola', 'oscar')),
+                CONSTRAINT ck_reclamo_presentacion CHECK (presentacion IN ('unidad', 'paquete')),
+                CONSTRAINT ck_reclamo_cantidad CHECK (cantidad > 0 AND costo_unitario >= 0),
+                CONSTRAINT ck_reclamo_estado CHECK (estado IN ('pendiente', 'repuesto', 'reembolsado', 'perdida')),
+                CONSTRAINT ck_reclamo_resuelto CHECK ((estado = 'pendiente') = (resuelto_fecha IS NULL)),
+                CONSTRAINT ck_reclamo_monto CHECK (monto IS NULL OR (estado = 'reembolsado' AND monto >= 0))
+              );
+              CREATE INDEX idx_reclamo_proveedor ON reclamo (proveedor_id, estado);
+              CREATE INDEX idx_reclamo_admin ON reclamo (admin, estado);
+
+  - changeSet:
+      id: 005-04-pedido
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              CREATE TABLE pedido (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                numero VARCHAR(10) NOT NULL,
+                proveedor_id UUID NOT NULL,
+                admin VARCHAR(6) NOT NULL,
+                fecha TIMESTAMPTZ NOT NULL,
+                usuario_id UUID NOT NULL,
+                creado_por VARCHAR(60) NOT NULL,
+                notas VARCHAR(300),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_pedido PRIMARY KEY (id),
+                CONSTRAINT uk_pedido_numero UNIQUE (numero),
+                CONSTRAINT fk_pedido_proveedor FOREIGN KEY (proveedor_id) REFERENCES proveedor (id),
+                CONSTRAINT fk_pedido_usuario FOREIGN KEY (usuario_id) REFERENCES usuario (id),
+                CONSTRAINT ck_pedido_admin CHECK (admin IN ('paola', 'oscar'))
+              );
+              CREATE INDEX idx_pedido_admin ON pedido (admin, fecha);
+              CREATE INDEX idx_pedido_proveedor ON pedido (proveedor_id);
+
+  - changeSet:
+      id: 005-05-linea-pedido
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              CREATE TABLE linea_pedido (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                pedido_id UUID NOT NULL,
+                orden INT NOT NULL,
+                producto_id UUID,
+                nombre VARCHAR(120) NOT NULL,
+                presentacion VARCHAR(8) NOT NULL,
+                cantidad INT NOT NULL,
+                recibidas INT NOT NULL DEFAULT 0,
+                estado VARCHAR(10) NOT NULL,
+                movida_a VARCHAR(10),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_linea_pedido PRIMARY KEY (id),
+                CONSTRAINT fk_linea_pedido_pedido FOREIGN KEY (pedido_id) REFERENCES pedido (id),
+                CONSTRAINT fk_linea_pedido_producto FOREIGN KEY (producto_id) REFERENCES producto (id),
+                CONSTRAINT ck_linea_pedido_presentacion CHECK (presentacion IN ('unidad', 'paquete')),
+                CONSTRAINT ck_linea_pedido_cantidad CHECK (cantidad > 0 AND recibidas >= 0),
+                CONSTRAINT ck_linea_pedido_estado CHECK (estado IN ('pendiente', 'completa', 'cancelada', 'movida')),
+                CONSTRAINT ck_linea_pedido_movida CHECK ((estado = 'movida') = (movida_a IS NOT NULL))
+              );
+              CREATE INDEX idx_linea_pedido_pedido ON linea_pedido (pedido_id, orden);
+
+  - changeSet:
+      id: 005-06-recepcion-pedido
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              CREATE TABLE recepcion_pedido (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                pedido_id UUID NOT NULL,
+                orden INT NOT NULL,
+                fecha TIMESTAMPTZ NOT NULL,
+                por VARCHAR(60) NOT NULL,
+                compra_id UUID,
+                total NUMERIC(12,2),
+                factura VARCHAR(40),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_recepcion_pedido PRIMARY KEY (id),
+                CONSTRAINT uk_recepcion_pedido_orden UNIQUE (pedido_id, orden),
+                CONSTRAINT fk_recepcion_pedido_pedido FOREIGN KEY (pedido_id) REFERENCES pedido (id),
+                CONSTRAINT fk_recepcion_pedido_compra FOREIGN KEY (compra_id) REFERENCES compra (id)
+              );
