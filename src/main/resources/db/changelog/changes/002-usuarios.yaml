@@ -1,0 +1,230 @@
+# Usuarios, sesiones y enlaces para restablecer la contraseña.
+databaseChangeLog:
+
+  # Cuentas para entrar. El nombre de usuario nunca se reusa: un empleado eliminado queda con
+  # estado 'eliminado' y su usuario reservado, para no mezclar historiales.
+  - changeSet:
+      id: 002-01-usuario
+      author: andy
+      changes:
+        - createTable:
+            tableName: usuario
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  defaultValueComputed: gen_random_uuid()
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_usuario
+              - column:
+                  name: usuario
+                  type: VARCHAR(20)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: nombre
+                  type: VARCHAR(60)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: rol
+                  type: VARCHAR(10)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: correo
+                  type: VARCHAR(120)
+              - column:
+                  name: telefono
+                  type: VARCHAR(9)
+              - column:
+                  name: contrasena_hash
+                  type: VARCHAR(100)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: estado
+                  type: VARCHAR(10)
+                  defaultValue: activo
+                  constraints:
+                    nullable: false
+              - column:
+                  name: intentos_fallidos
+                  type: INT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: bloqueado_hasta
+                  type: TIMESTAMPTZ
+              - column:
+                  name: ultimo_ingreso
+                  type: TIMESTAMPTZ
+              - column:
+                  name: created_at
+                  type: TIMESTAMPTZ
+                  defaultValueComputed: now()
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: TIMESTAMPTZ
+                  defaultValueComputed: now()
+                  constraints:
+                    nullable: false
+        - sql:
+            sql: >
+              ALTER TABLE usuario
+                ADD CONSTRAINT ck_usuario_rol CHECK (rol IN ('empleado', 'paola', 'oscar')),
+                ADD CONSTRAINT ck_usuario_estado CHECK (estado IN ('activo', 'inactivo', 'eliminado')),
+                ADD CONSTRAINT ck_usuario_intentos CHECK (intentos_fallidos >= 0),
+                ADD CONSTRAINT ck_usuario_formato CHECK (usuario ~ '^[a-z0-9.]{3,20}$');
+        - sql:
+            sql: CREATE UNIQUE INDEX uk_usuario_usuario ON usuario (lower(usuario))
+        - sql:
+            sql: CREATE UNIQUE INDEX uk_usuario_correo ON usuario (lower(correo)) WHERE correo IS NOT NULL
+        # Un solo usuario con rol paola y uno solo con rol oscar.
+        - sql:
+            sql: CREATE UNIQUE INDEX uk_usuario_rol_admin ON usuario (rol) WHERE rol IN ('paola', 'oscar')
+
+  # Sesiones abiertas: 8 horas desde el login y se cierran a los 60 minutos sin uso.
+  - changeSet:
+      id: 002-02-sesion
+      author: andy
+      changes:
+        - createTable:
+            tableName: sesion
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  defaultValueComputed: gen_random_uuid()
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_sesion
+              - column:
+                  name: usuario_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_sesion_usuario
+                    references: usuario(id)
+              - column:
+                  name: expires_at
+                  type: TIMESTAMPTZ
+                  constraints:
+                    nullable: false
+              - column:
+                  name: revoked_at
+                  type: TIMESTAMPTZ
+              - column:
+                  name: last_activity_at
+                  type: TIMESTAMPTZ
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: TIMESTAMPTZ
+                  defaultValueComputed: now()
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: TIMESTAMPTZ
+                  defaultValueComputed: now()
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: sesion
+            indexName: idx_sesion_usuario
+            columns:
+              - column:
+                  name: usuario_id
+
+  # "Olvidé mi contraseña": solo se guarda el hash del token. Vence en 30 minutos, sirve una vez
+  # y pedir otro enlace anula los anteriores (superseded_at).
+  - changeSet:
+      id: 002-03-restablecer-contrasena
+      author: andy
+      changes:
+        - createTable:
+            tableName: restablecer_contrasena
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  defaultValueComputed: gen_random_uuid()
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_restablecer_contrasena
+              - column:
+                  name: usuario_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_restablecer_contrasena_usuario
+                    references: usuario(id)
+              - column:
+                  name: token_hash
+                  type: VARCHAR(64)
+                  constraints:
+                    nullable: false
+                    unique: true
+                    uniqueConstraintName: uk_restablecer_contrasena_token
+              - column:
+                  name: expires_at
+                  type: TIMESTAMPTZ
+                  constraints:
+                    nullable: false
+              - column:
+                  name: used_at
+                  type: TIMESTAMPTZ
+              - column:
+                  name: superseded_at
+                  type: TIMESTAMPTZ
+              - column:
+                  name: created_at
+                  type: TIMESTAMPTZ
+                  defaultValueComputed: now()
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: TIMESTAMPTZ
+                  defaultValueComputed: now()
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: restablecer_contrasena
+            indexName: idx_restablecer_contrasena_usuario
+            columns:
+              - column:
+                  name: usuario_id
+
+  # La llave foránea que quedó pendiente en 001-base.
+  - changeSet:
+      id: 002-04-fk-idempotencia-usuario
+      author: andy
+      changes:
+        - addForeignKeyConstraint:
+            baseTableName: idempotencia
+            baseColumnNames: usuario_id
+            referencedTableName: usuario
+            referencedColumnNames: id
+            constraintName: fk_idempotencia_usuario
+
+  # Datos de prueba (solo en desarrollo): los mismos usuarios del frontend. Contraseña: pccoca2026.
+  - changeSet:
+      id: 002-05-usuarios-desarrollo
+      author: andy
+      context: dev
+      changes:
+        - sql:
+            sql: >
+              INSERT INTO usuario (usuario, nombre, rol, correo, telefono, contrasena_hash, estado) VALUES
+                ('carlos', 'Carlos', 'empleado', NULL, '5512-3344', '$2a$10$p4F/0jbdqR.LnwMzsmeiYOaOgIeyE5vhLS4mdTzWUOh6mcVcuRTcK', 'activo'),
+                ('ana', 'Ana', 'empleado', NULL, NULL, '$2a$10$p4F/0jbdqR.LnwMzsmeiYOaOgIeyE5vhLS4mdTzWUOh6mcVcuRTcK', 'activo'),
+                ('paola', 'Paola', 'paola', 'paola@pccoca.com', NULL, '$2a$10$p4F/0jbdqR.LnwMzsmeiYOaOgIeyE5vhLS4mdTzWUOh6mcVcuRTcK', 'activo'),
+                ('oscar', 'Oscar', 'oscar', 'oscar@pccoca.com', NULL, '$2a$10$p4F/0jbdqR.LnwMzsmeiYOaOgIeyE5vhLS4mdTzWUOh6mcVcuRTcK', 'activo'),
+                ('luis', 'Luis', 'empleado', NULL, NULL, '$2a$10$p4F/0jbdqR.LnwMzsmeiYOaOgIeyE5vhLS4mdTzWUOh6mcVcuRTcK', 'inactivo')

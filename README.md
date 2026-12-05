@@ -20,7 +20,7 @@ El frontend (Next.js) vive en [`frontend_pccoca`](https://github.com/AndyOrtiz20
 Necesitas JDK 21 y Docker Desktop abierto.
 
 ```bash
-# 1. Base de datos (PostgreSQL 16 en el puerto 5434)
+# 1. Base de datos (PostgreSQL 16 en el puerto 5434) y Mailpit (correos de prueba)
 docker compose up -d
 
 # 2. Backend con el perfil de desarrollo (http://localhost:8080)
@@ -29,6 +29,10 @@ docker compose up -d
 
 - Salud del servicio: http://localhost:8080/actuator/health
 - Documentación de la API (solo en desarrollo): http://localhost:8080/swagger-ui.html
+- Correos de prueba (recuperar contraseña): http://localhost:8026
+
+En desarrollo se cargan los usuarios de prueba del front (`carlos`, `ana`, `paola`, `oscar` y `luis`
+desactivado), todos con la contraseña `pccoca2026`. En producción no existen.
 
 ## Pruebas
 

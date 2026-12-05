@@ -2,6 +2,10 @@
 spring:
   liquibase:
     contexts: test
+  # Las pruebas usan un enviador de correo en memoria (nunca se conecta a un servidor).
+  mail:
+    host: localhost
+    port: 1
 
 logging:
   level:

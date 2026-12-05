@@ -31,6 +31,18 @@ spring:
   mvc:
     problemdetails:
       enabled: false
+  # Correo (recuperar contraseña): Gmail SMTP con contraseña de aplicación.
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
 
 server:
   port: ${PORT:8080}
@@ -42,6 +54,10 @@ server:
     include-exception: false
 
 management:
+  health:
+    # La salud no depende del correo: si Gmail falla, el sistema sigue funcionando.
+    mail:
+      enabled: false
   endpoints:
     web:
       exposure:
@@ -57,3 +73,13 @@ springdoc:
     path: /api-docs
   swagger-ui:
     enabled: false
+
+pccoca:
+  jwt:
+    # Firma de los tokens (HS256), mínimo 32 bytes. Sin ella el backend no arranca.
+    secret: ${JWT_SECRET:}
+    issuer: pccoca
+  # Dirección del frontend, para el enlace de "crear nueva contraseña".
+  app-origin: ${APP_ORIGIN:http://localhost:3000}
+  correo:
+    remitente: ${MAIL_FROM:PC Coca <no-responder@pccoca.local>}

@@ -10,4 +10,6 @@ description = "Datos de prueba y ejemplos (no son secretos reales)"
 paths = [
   '''^\.env\.example$''',
   '''^src/test/''',
+  # Secreto de desarrollo local (en producción JWT_SECRET es obligatorio y otro).
+  '''^src/main/resources/application-dev\.yaml$''',
 ]

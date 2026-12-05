@@ -3,6 +3,7 @@ package gt.pccoca.backend.shared.idempotency;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import gt.pccoca.backend.PruebaApi;
 import gt.pccoca.backend.PruebaIntegracion;
 import gt.pccoca.backend.shared.counters.ContadorDocumentoService;
 import gt.pccoca.backend.shared.counters.TipoDocumento;
@@ -25,7 +26,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 class IdempotenciaServiceTest extends PruebaIntegracion {
 
-	private static final UUID CARLOS = UUID.randomUUID();
+	private static final UUID CARLOS = UUID.fromString("00000000-0000-0000-0000-000000000001");
+	private static final UUID ANA = UUID.fromString("00000000-0000-0000-0000-000000000002");
 	private static final String VENTA = "venta";
 
 	@Autowired
@@ -45,8 +47,12 @@ class IdempotenciaServiceTest extends PruebaIntegracion {
 
 	@BeforeEach
 	void reiniciar() {
-		jdbc.update("DELETE FROM idempotencia");
+		PruebaApi.limpiarBase(jdbc);
 		jdbc.update("UPDATE contador_documento SET ultimo = 0");
+		// Las claves son por usuario: la tabla exige que el usuario exista.
+		String crear = "INSERT INTO usuario (id, usuario, nombre, rol, contrasena_hash) VALUES (?, ?, ?, 'empleado', 'x')";
+		jdbc.update(crear, CARLOS, "idem.carlos", "Carlos");
+		jdbc.update(crear, ANA, "idem.ana", "Ana");
 		registradas.set(0);
 	}
 
@@ -121,7 +127,7 @@ class IdempotenciaServiceTest extends PruebaIntegracion {
 	@Test
 	void lasClavesSonPorUsuarioYPorOperacion() {
 		vender("clave-0004", new Venta("Cuaderno", 1));
-		transaccion.execute(t -> idempotencia.ejecutar(UUID.randomUUID(), VENTA, "clave-0004",
+		transaccion.execute(t -> idempotencia.ejecutar(ANA, VENTA, "clave-0004",
 				new Venta("Cuaderno", 1), Comprobante.class, () -> {
 					registradas.incrementAndGet();
 					return new Comprobante("otro", 1);

@@ -7,6 +7,9 @@ spring:
   liquibase:
     contexts: prod
 
+pccoca:
+  app-origin: ${APP_ORIGIN}
+
 logging:
   level:
     root: INFO
