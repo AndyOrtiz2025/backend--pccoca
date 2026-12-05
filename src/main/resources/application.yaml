@@ -83,3 +83,6 @@ pccoca:
   app-origin: ${APP_ORIGIN:http://localhost:3000}
   correo:
     remitente: ${MAIL_FROM:PC Coca <no-responder@pccoca.local>}
+  # Fotos y archivos subidos. En producción: /app/data/media (volumen de Docker "media").
+  media:
+    ruta: ${MEDIA_STORAGE_PATH:./data/media}
