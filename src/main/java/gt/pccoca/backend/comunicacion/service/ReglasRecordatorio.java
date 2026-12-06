@@ -55,6 +55,9 @@ final class ReglasRecordatorio {
 
 	/** La siguiente vez que todavía no llegó (si se atrasó, no avisa por las que ya pasaron). */
 	static int siguienteVez(Recordatorio r, Instant ahora) {
+		if (Recordatorio.UNA_VEZ.equals(r.getRepetirUnidad())) {
+			return r.getVez();
+		}
 		int vez = r.getVez() + 1;
 		while (!enGuatemala(fechaDeVez(r.getInicio(), r.getRepetirUnidad(), r.getRepetirCada(), vez)).isAfter(ahora)) {
 			vez++;

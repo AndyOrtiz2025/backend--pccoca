@@ -29,4 +29,13 @@ class ReglasRecordatorioTest {
 		assertThat(ReglasRecordatorio.mananaALasOcho(Instant.parse("2026-01-31T05:00:00Z")))
 				.isEqualTo(Instant.parse("2026-01-31T14:00:00Z"));
 	}
+
+	@Test
+	void deUnaVezNoBuscaOtraFecha() {
+		gt.pccoca.backend.comunicacion.entity.Recordatorio r = new gt.pccoca.backend.comunicacion.entity.Recordatorio(
+				"paola", new gt.pccoca.backend.comunicacion.entity.Recordatorio.Datos("Llamar", null, null, DIA_31,
+						"una_vez", 1, 24),
+				Instant.parse("2026-01-01T00:00:00Z"));
+		assertThat(ReglasRecordatorio.siguienteVez(r, Instant.parse("2026-12-01T00:00:00Z"))).isZero();
+	}
 }
