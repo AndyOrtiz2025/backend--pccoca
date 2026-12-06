@@ -12,3 +12,5 @@ databaseChangeLog:
       file: db/changelog/changes/005-compras.yaml
   - include:
       file: db/changelog/changes/006-devoluciones.yaml
+  - include:
+      file: db/changelog/changes/007-pendientes.yaml
