@@ -83,7 +83,7 @@ class ClienteTest extends PruebaApi {
 		mvc.perform(conJson(paola, patch("/api/v1/clientes/" + pedro), "{\"nombre\":\"Pedro Gómez López\"}"))
 				.andExpect(status().isNoContent());
 
-		dato(ana, "DPI", "1588256841306").andExpect(status().isCreated());
+		dato(ana, "DPI", "1588256841306").andExpect(status().isNoContent());
 		mvc.perform(con(paola, get("/api/v1/clientes")))
 				.andExpect(jsonPath("$.length()").value(2))
 				.andExpect(jsonPath("$[0].nombre").value("Ana Ramírez"))
@@ -101,10 +101,10 @@ class ClienteTest extends PruebaApi {
 	@Test
 	void datosConFormatoSegunSuNombre() throws Exception {
 		String id = crear("Ana Ramírez");
-		dato(id, "Teléfono", "54128890").andExpect(status().isCreated());
-		dato(id, "NIT", "4492019-k").andExpect(status().isCreated());
-		dato(id, "Correo", "Ana@Gmail.com").andExpect(status().isCreated());
-		dato(id, "Contador", "Lic. Mario Pérez").andExpect(status().isCreated());
+		dato(id, "Teléfono", "54128890").andExpect(status().isNoContent());
+		dato(id, "NIT", "4492019-k").andExpect(status().isNoContent());
+		dato(id, "Correo", "Ana@Gmail.com").andExpect(status().isNoContent());
+		dato(id, "Contador", "Lic. Mario Pérez").andExpect(status().isNoContent());
 		dato(id, "Celular", "541").andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.message").value("El teléfono lleva 8 números (ej. 5412-8890)"));
 		dato(id, "DPI", "123").andExpect(status().isBadRequest())
@@ -134,7 +134,7 @@ class ClienteTest extends PruebaApi {
 		String id = crear("Ana Ramírez");
 		mvc.perform(conJson(paola, post("/api/v1/clientes/" + id + "/contrasenas"),
 				"{\"servicio\":\"Banca en línea\",\"usuario\":\"ana\",\"contrasena\":\" Clave#2026 \",\"nota\":\"\"}"))
-				.andExpect(status().isCreated());
+				.andExpect(status().isNoContent());
 		assertThat(jdbc.queryForObject("SELECT contrasena_cifrada FROM contrasena_cliente", String.class))
 				.startsWith("v1:").doesNotContain("Clave");
 
@@ -192,8 +192,8 @@ class ClienteTest extends PruebaApi {
 	void notasSeEditanYQuedanMarcadas() throws Exception {
 		String id = crear("Ana Ramírez");
 		String notas = "/api/v1/clientes/" + id + "/notas";
-		mvc.perform(conJson(paola, post(notas), "{\"texto\":\"Presenta IVA cada mes\"}")).andExpect(status().isCreated());
-		mvc.perform(conJson(paola, post(notas), "{\"texto\":\"Trae su DPI\"}")).andExpect(status().isCreated());
+		mvc.perform(conJson(paola, post(notas), "{\"texto\":\"Presenta IVA cada mes\"}")).andExpect(status().isNoContent());
+		mvc.perform(conJson(paola, post(notas), "{\"texto\":\"Trae su DPI\"}")).andExpect(status().isNoContent());
 		mvc.perform(conJson(paola, post(notas), "{\"texto\":\"  \"}")).andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.message").value("Escribe la nota"));
 
@@ -229,7 +229,7 @@ class ClienteTest extends PruebaApi {
 
 		mvc.perform(conJson(paola, post("/api/v1/clientes/" + id + "/activo"), "{\"activo\":true}"))
 				.andExpect(status().isNoContent());
-		dato(id, "NIT", "8812345-K").andExpect(status().isCreated());
+		dato(id, "NIT", "8812345-K").andExpect(status().isNoContent());
 		mvc.perform(con(paola, get("/api/v1/clientes"))).andExpect(jsonPath("$[0].activo").value(true));
 	}
 }

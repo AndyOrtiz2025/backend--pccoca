@@ -80,7 +80,7 @@ public class ClienteController {
 	@PostMapping("/{id}/datos")
 	public ResponseEntity<Void> agregarDato(@PathVariable UUID id, @RequestBody DatoRequest datos) {
 		clientes.agregarDato(id, datos);
-		return ResponseEntity.status(HttpStatus.CREATED).build();
+		return ResponseEntity.noContent().build();
 	}
 
 	@PatchMapping(DATO)
@@ -101,7 +101,7 @@ public class ClienteController {
 	@PostMapping("/{id}/contrasenas")
 	public ResponseEntity<Void> agregarContrasena(@PathVariable UUID id, @RequestBody ContrasenaRequest datos) {
 		clientes.agregarContrasena(id, datos);
-		return ResponseEntity.status(HttpStatus.CREATED).build();
+		return ResponseEntity.noContent().build();
 	}
 
 	/** "Mostrar": nunca se guarda en caché. */
@@ -144,7 +144,7 @@ public class ClienteController {
 	@PostMapping("/{id}/notas")
 	public ResponseEntity<Void> agregarNota(@PathVariable UUID id, @RequestBody NotaRequest datos) {
 		clientes.agregarNota(id, datos.texto());
-		return ResponseEntity.status(HttpStatus.CREATED).build();
+		return ResponseEntity.noContent().build();
 	}
 
 	@PatchMapping(NOTA)
