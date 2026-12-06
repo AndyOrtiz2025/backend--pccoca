@@ -2,6 +2,7 @@ package gt.pccoca.backend.clientes.service;
 
 import gt.pccoca.backend.shared.Textos;
 import gt.pccoca.backend.shared.exception.BusinessException;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -25,7 +26,7 @@ final class ReglasCliente {
 	static final int MAX_ARCHIVOS = 20;
 
 	static final List<String> DATOS_SUGERIDOS = List.of("DPI", "NIT", "Teléfono", "Correo", "Dirección",
-			"Fecha de nacimiento");
+			"Fecha de nacimiento", "Número de cuenta", "Afiliación IGSS", "Placa", "Pasaporte");
 	static final List<String> SERVICIOS_SUGERIDOS = List.of("Agencia Virtual SAT", "Correo Gmail", "RENAP", "IGSS");
 
 	private static final Pattern NO_LETRAS = Pattern.compile("[^a-z ]");
@@ -43,7 +44,7 @@ final class ReglasCliente {
 	}
 
 	enum TipoDato {
-		DPI, TELEFONO, NIT, CORREO, TEXTO
+		DPI, TELEFONO, NIT, CORREO, FECHA, CUENTA, IGSS, PLACA, PASAPORTE, TEXTO
 	}
 
 	static BusinessException invalido(String mensaje) {
@@ -124,11 +125,11 @@ final class ReglasCliente {
 		if (ES_CORREO.matcher(n).find()) {
 			return TipoDato.CORREO;
 		}
-		return TipoDato.TEXTO;
+		return DatosConFormato.tipo(n);
 	}
 
 	/** Revisa el valor según el tipo de dato y lo deja con formato ("1588 25684 1306", "5412-8890"). */
-	static String valorDato(String nombre, String valor) {
+	static String valorDato(String nombre, String valor, LocalDate hoy) {
 		String v = valor == null ? "" : valor.strip();
 		if (v.isEmpty()) {
 			throw invalido("Escribe el valor");
@@ -160,6 +161,21 @@ final class ReglasCliente {
 					throw invalido("Correo no válido");
 				}
 				return v.toLowerCase(Locale.ROOT);
+			}
+			case FECHA -> {
+				return DatosConFormato.fecha(v, DatosConFormato.esNacimiento(nombre), hoy);
+			}
+			case CUENTA -> {
+				return DatosConFormato.cuenta(v);
+			}
+			case IGSS -> {
+				return DatosConFormato.igss(v);
+			}
+			case PLACA -> {
+				return DatosConFormato.placa(v);
+			}
+			case PASAPORTE -> {
+				return DatosConFormato.pasaporte(v);
 			}
 			default -> {
 				if (v.length() > MAX_VALOR) {

@@ -130,6 +130,43 @@ class ClienteTest extends PruebaApi {
 	}
 
 	@Test
+	void fechasYOtrosDatosConFormatoFijo() throws Exception {
+		String id = crear("Pedro Lázaro");
+		java.time.LocalDate manana = java.time.LocalDate.now(gt.pccoca.backend.shared.time.HoraGuatemala.ZONA).plusDays(1);
+		dato(id, "Fecha de nacimiento", "15/10/1992").andExpect(status().isNoContent());
+		dato(id, "Fecha de nacimiento", "15/10/1992121303050").andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Escribe la fecha como dd/mm/aaaa (ej. 15/10/1992)"));
+		dato(id, "Cumpleaños", "31/02/1990").andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Esa fecha no existe"));
+		dato(id, "Nacimiento", manana.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("La fecha de nacimiento no puede ser después de hoy"));
+		dato(id, "Fecha de nacimiento", "01/01/1850").andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Revisa el año de nacimiento"));
+		dato(id, "Vence DPI", "20/05/2031").andExpect(status().isNoContent());
+
+		dato(id, "Número de cuenta", "301-0012345-6").andExpect(status().isNoContent());
+		dato(id, "Número de cuenta", "abc").andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("El número de cuenta lleva solo números (de 6 a 20)"));
+		dato(id, "Afiliación IGSS", "1588 25684 1306").andExpect(status().isNoContent());
+		dato(id, "IGSS", "123").andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("La afiliación del IGSS lleva de 9 a 13 números"));
+		dato(id, "Placa", "p 123abc").andExpect(status().isNoContent());
+		dato(id, "Placa", "123").andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Placa no válida (ej. P-123ABC)"));
+		dato(id, "Pasaporte", "g1234 5678").andExpect(status().isNoContent());
+		dato(id, "Pasaporte", "#$").andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Pasaporte no válido (letras y números, de 6 a 12)"));
+
+		JsonNode datos = ficha(id).get("datos");
+		assertThat(datos.get(0).get("valor").asString()).isEqualTo("15/10/1992");
+		assertThat(datos.get(2).get("valor").asString()).isEqualTo("301-0012345-6");
+		assertThat(datos.get(3).get("valor").asString()).isEqualTo("1588256841306");
+		assertThat(datos.get(4).get("valor").asString()).isEqualTo("P-123ABC");
+		assertThat(datos.get(5).get("valor").asString()).isEqualTo("G12345678");
+	}
+
+	@Test
 	void contrasenasCifradasYSoloConMostrar() throws Exception {
 		String id = crear("Ana Ramírez");
 		mvc.perform(conJson(paola, post("/api/v1/clientes/" + id + "/contrasenas"),

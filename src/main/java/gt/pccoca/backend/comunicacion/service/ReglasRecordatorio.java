@@ -9,7 +9,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 
 /** Las cuentas de fechas de los recordatorios, igual que en el front (reglas/recordatorios.ts). */
-final class ReglasRecordatorio {
+public final class ReglasRecordatorio {
 
 	private static final DateTimeFormatter FECHA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy h:mm");
 
@@ -38,18 +38,18 @@ final class ReglasRecordatorio {
 	}
 
 	/** Cuándo toca la vez actual. */
-	static Instant proxima(Recordatorio r) {
+	public static Instant proxima(Recordatorio r) {
 		return enGuatemala(fechaDeVez(r.getInicio(), r.getRepetirUnidad(), r.getRepetirCada(), r.getVez()));
 	}
 
 	/** Desde cuándo avisa: la fecha que toca, o la hora a la que lo pospuso si es después. */
-	static Instant avisaDesde(Recordatorio r) {
+	public static Instant avisaDesde(Recordatorio r) {
 		Instant proxima = proxima(r);
 		return r.getPospuestoHasta() != null && r.getPospuestoHasta().isAfter(proxima) ? r.getPospuestoHasta() : proxima;
 	}
 
 	/** ¿Está avisando? (activo, ya llegó la fecha y no está pospuesto). */
-	static boolean toca(Recordatorio r, Instant ahora) {
+	public static boolean toca(Recordatorio r, Instant ahora) {
 		return !r.terminado() && !avisaDesde(r).isAfter(ahora);
 	}
 
@@ -63,6 +63,14 @@ final class ReglasRecordatorio {
 			vez++;
 		}
 		return vez;
+	}
+
+	/** "Te avisa cada día", "Te avisa cada 2 horas"… */
+	public static String textoInsistir(int horas) {
+		if (horas >= 24 && horas % 24 == 0) {
+			return horas == 24 ? "Te avisa cada día" : "Te avisa cada " + horas / 24 + " días";
+		}
+		return horas == 1 ? "Te avisa cada hora" : "Te avisa cada " + horas + " horas";
 	}
 
 	/** "Mañana a las 8:00 a. m." en Guatemala. */
