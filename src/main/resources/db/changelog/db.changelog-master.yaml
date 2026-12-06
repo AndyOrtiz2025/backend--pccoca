@@ -18,3 +18,5 @@ databaseChangeLog:
       file: db/changelog/changes/008-catalogos.yaml
   - include:
       file: db/changelog/changes/009-procesos.yaml
+  - include:
+      file: db/changelog/changes/010-clientes.yaml

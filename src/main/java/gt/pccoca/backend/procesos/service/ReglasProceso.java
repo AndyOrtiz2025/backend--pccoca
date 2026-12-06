@@ -14,8 +14,11 @@ import java.util.List;
 import java.util.regex.Pattern;
 import org.springframework.web.multipart.MultipartFile;
 
-/** Revisiones de entradas y procesos, con los mismos mensajes que el front. */
-final class ReglasProceso {
+/**
+ * Revisiones de entradas y procesos, con los mismos mensajes que el front. La revisión de archivos
+ * ({@link #preparar}) también la usan los clientes frecuentes.
+ */
+public final class ReglasProceso {
 
 	static final int MAX_ARCHIVOS_ENTRADA = 5;
 	static final int MAX_ARCHIVOS_ENTREGA = 10;
@@ -28,7 +31,7 @@ final class ReglasProceso {
 	}
 
 	/** Un archivo ya revisado, listo para guardar. */
-	static final class ArchivoListo {
+	public static final class ArchivoListo {
 
 		private final String nombre;
 		private final String tipo;
@@ -40,15 +43,15 @@ final class ReglasProceso {
 			this.datos = datos;
 		}
 
-		String nombre() {
+		public String nombre() {
 			return nombre;
 		}
 
-		String tipo() {
+		public String tipo() {
 			return tipo;
 		}
 
-		byte[] datos() {
+		public byte[] datos() {
 			return datos;
 		}
 	}
@@ -127,7 +130,7 @@ final class ReglasProceso {
 	}
 
 	/** Revisa cada archivo: hasta 5 MB y solo PDF, JPG, PNG o WEBP por su contenido real. */
-	static List<ArchivoListo> preparar(List<MultipartFile> archivos) {
+	public static List<ArchivoListo> preparar(List<MultipartFile> archivos) {
 		List<ArchivoListo> listos = new ArrayList<>();
 		for (MultipartFile f : archivos) {
 			String nombre = nombreSeguro(f.getOriginalFilename());

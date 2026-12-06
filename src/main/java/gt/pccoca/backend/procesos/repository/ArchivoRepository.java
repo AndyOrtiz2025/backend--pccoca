@@ -12,5 +12,9 @@ public interface ArchivoRepository extends JpaRepository<Archivo, UUID> {
 
 	List<Archivo> findByProcesoIdInOrderBySubidoAsc(Collection<UUID> procesos);
 
+	List<Archivo> findByClienteIdOrderBySubidoAsc(UUID clienteId);
+
+	long countByClienteId(UUID clienteId);
+
 	long countByProcesoId(UUID procesoId);
 }
