@@ -107,7 +107,7 @@ public class EntradaService {
 
 		Tramite tramite = tramites.findById(uuid(d.tramiteId())).filter(Tramite::isActivo)
 				.orElseThrow(() -> conflicto("Ese trámite ya no está en el catálogo"));
-		// Si el anticipo cubre todo el precio, en realidad el pago está cancelado.
+		// Si el anticipo cubre el precio completo, en realidad el pago está cancelado.
 		Precio precio = tramite.getPrecio();
 		BigDecimal tope = precio.getMontoMax() != null ? precio.getMontoMax() : precio.getMonto();
 		if (anticipo != null && tope != null && anticipo.compareTo(tope) >= 0) {
@@ -152,7 +152,18 @@ public class EntradaService {
 		if (falla.length() > 500) {
 			throw invalido("Máximo 500 caracteres");
 		}
-		List<String> accesorios = (d.accesorios() == null ? List.<String>of() : d.accesorios()).stream()
+		List<String> accesorios = accesorios(d.accesorios());
+		String notasTexto = ReglasProceso.opcional(d.notas(), 500);
+		CobroServicio cobro = cobroServicio(d.servicioId(), d.opcionId());
+		Servicio servicio = cobro.servicio();
+		Entrada e = entradas.save(Entrada.deServicio(base(yo, cliente, notasTexto, hora.ahora()),
+				servicio == null ? null : servicio.getId(), servicio == null ? null : servicio.getNombre(),
+				cobro.total(), cobro.detalle(), d.equipo(), marcaModelo, falla, accesorios));
+		return vista.entrada(e, List.of(), false);
+	}
+
+	private static List<String> accesorios(List<String> lista) {
+		List<String> accesorios = (lista == null ? List.<String>of() : lista).stream()
 				.filter(a -> a != null && !a.isBlank()).map(String::strip).toList();
 		if (accesorios.size() > 10) {
 			throw invalido("Máximo 10 accesorios");
@@ -160,37 +171,38 @@ public class EntradaService {
 		if (accesorios.stream().anyMatch(a -> a.length() > 100)) {
 			throw invalido("Máximo 100 caracteres");
 		}
-		String notasTexto = ReglasProceso.opcional(d.notas(), 500);
+		return accesorios;
+	}
 
-		// El precio sale del catálogo: el navegador solo manda qué servicio y qué opción.
-		Servicio servicio = null;
-		BigDecimal total = null;
-		String detalle = null;
-		boolean conServicio = d.servicioId() != null && !d.servicioId().isBlank();
-		boolean conOpcion = d.opcionId() != null && !d.opcionId().isBlank();
-		if (conServicio) {
-			servicio = servicios.findById(uuid(d.servicioId())).filter(Servicio::isActivo)
-					.orElseThrow(() -> conflicto("Ese servicio ya no se ofrece"));
-			if (!servicio.getOpciones().isEmpty()) {
-				Servicio s = servicio;
-				OpcionServicio opcion = servicio.getOpciones().stream()
-						.filter(o -> o.getId().toString().equals(d.opcionId())).findFirst()
-						.orElseThrow(() -> conflicto("Elige una opción de \"" + s.getNombre() + "\""));
-				total = opcion.getPrecio();
-				detalle = servicio.getNombre() + " · " + opcion.getNombre();
-			} else if (conOpcion) {
-				throw conflicto("\"" + servicio.getNombre() + "\" no tiene opciones");
-			} else if (servicio.getPrecio().getMonto() != null && servicio.getPrecio().getMontoMax() == null) {
-				total = servicio.getPrecio().getMonto();
-				detalle = servicio.getNombre();
+	/** El servicio elegido y su precio fijo, si lo tiene (total y detalle quedan null si no). */
+	private record CobroServicio(Servicio servicio, BigDecimal total, String detalle) {
+	}
+
+	/** El precio sale del catálogo: el navegador solo manda qué servicio y qué opción. */
+	private CobroServicio cobroServicio(String servicioId, String opcionId) {
+		boolean conOpcion = opcionId != null && !opcionId.isBlank();
+		if (servicioId == null || servicioId.isBlank()) {
+			if (conOpcion) {
+				throw conflicto("Elige primero el servicio");
 			}
-		} else if (conOpcion) {
-			throw conflicto("Elige primero el servicio");
+			return new CobroServicio(null, null, null);
 		}
-		Entrada e = entradas.save(Entrada.deServicio(base(yo, cliente, notasTexto, hora.ahora()),
-				servicio == null ? null : servicio.getId(), servicio == null ? null : servicio.getNombre(), total,
-				detalle, d.equipo(), marcaModelo, falla, accesorios));
-		return vista.entrada(e, List.of(), false);
+		Servicio servicio = servicios.findById(uuid(servicioId)).filter(Servicio::isActivo)
+				.orElseThrow(() -> conflicto("Ese servicio ya no se ofrece"));
+		if (!servicio.getOpciones().isEmpty()) {
+			OpcionServicio opcion = servicio.getOpciones().stream()
+					.filter(o -> o.getId().toString().equals(opcionId)).findFirst()
+					.orElseThrow(() -> conflicto("Elige una opción de \"" + servicio.getNombre() + "\""));
+			return new CobroServicio(servicio, opcion.getPrecio(), servicio.getNombre() + " · " + opcion.getNombre());
+		}
+		if (conOpcion) {
+			throw conflicto("\"" + servicio.getNombre() + "\" no tiene opciones");
+		}
+		Precio precio = servicio.getPrecio();
+		if (precio.getMonto() != null && precio.getMontoMax() == null) {
+			return new CobroServicio(servicio, precio.getMonto(), servicio.getNombre());
+		}
+		return new CobroServicio(servicio, null, null);
 	}
 
 	// ─── Bandeja (Paola: trámites, Oscar: servicios) ───

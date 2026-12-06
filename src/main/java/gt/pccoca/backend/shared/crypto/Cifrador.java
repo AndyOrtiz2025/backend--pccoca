@@ -1,6 +1,6 @@
 package gt.pccoca.backend.shared.crypto;
 
-import java.nio.ByteBuffer;
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
@@ -52,8 +52,10 @@ public class Cifrador {
 			Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
 			cipher.init(Cipher.ENCRYPT_MODE, llave, new GCMParameterSpec(ETIQUETA_BITS, iv));
 			byte[] cifrado = cipher.doFinal(texto.getBytes(StandardCharsets.UTF_8));
-			return VERSION + Base64.getEncoder()
-					.encodeToString(ByteBuffer.allocate(iv.length + cifrado.length).put(iv).put(cifrado).array());
+			ByteArrayOutputStream junto = new ByteArrayOutputStream();
+			junto.writeBytes(iv);
+			junto.writeBytes(cifrado);
+			return VERSION + Base64.getEncoder().encodeToString(junto.toByteArray());
 		} catch (GeneralSecurityException e) {
 			throw new IllegalStateException("No se pudo cifrar", e);
 		}
@@ -68,10 +70,13 @@ public class Cifrador {
 			throw new IllegalStateException("Formato de cifrado desconocido");
 		}
 		try {
-			byte[] todo = Base64.getDecoder().decode(guardado.substring(VERSION.length()));
+			byte[] datos = Base64.getDecoder().decode(guardado.substring(VERSION.length()));
+			if (datos.length <= IV_BYTES) {
+				throw new IllegalStateException("Dato cifrado incompleto");
+			}
 			Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-			cipher.init(Cipher.DECRYPT_MODE, llave, new GCMParameterSpec(ETIQUETA_BITS, todo, 0, IV_BYTES));
-			return new String(cipher.doFinal(todo, IV_BYTES, todo.length - IV_BYTES), StandardCharsets.UTF_8);
+			cipher.init(Cipher.DECRYPT_MODE, llave, new GCMParameterSpec(ETIQUETA_BITS, datos, 0, IV_BYTES));
+			return new String(cipher.doFinal(datos, IV_BYTES, datos.length - IV_BYTES), StandardCharsets.UTF_8);
 		} catch (GeneralSecurityException | IllegalArgumentException e) {
 			throw new IllegalStateException("No se pudo descifrar", e);
 		}

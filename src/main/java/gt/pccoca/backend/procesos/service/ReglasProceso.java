@@ -51,7 +51,10 @@ final class ReglasProceso {
 	}
 
 	static ClienteDto cliente(ClienteDto c) {
-		String nombre = c == null || c.nombre() == null ? "" : c.nombre().strip();
+		if (c == null) {
+			throw invalido("Escribe el nombre del cliente");
+		}
+		String nombre = c.nombre() == null ? "" : c.nombre().strip();
 		if (nombre.length() < 2) {
 			throw invalido("Escribe el nombre del cliente");
 		}

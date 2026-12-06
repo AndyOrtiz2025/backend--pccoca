@@ -43,7 +43,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 /**
  * Trámites de Paola y servicios de Oscar en proceso, con sus estados, cobro, notas con el
- * mostrador, archivos para entregar, tarjeta SAT y entrega. El empleado ve todo en Seguimiento.
+ * mostrador, archivos para entregar, tarjeta SAT y entrega. El empleado los ve completos en Seguimiento.
  */
 @Service
 public class ProcesoService {
@@ -52,7 +52,7 @@ public class ProcesoService {
 	public static final Duration GUARDAR_DOCUMENTOS = Duration.ofDays(30);
 	private static final Set<String> ESTADOS_ADMIN = Set.of("recibido", "en_proceso", "listo");
 	private static final Pattern NIT = Pattern.compile("^\\d{1,12}-?[\\dK]$");
-	private static final Pattern CORREO = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
+	private static final Pattern CORREO = Pattern.compile("^[^\\s@]++@[^\\s@.]++(?:\\.[^\\s@.]++)++$");
 
 	private final ProcesoRepository procesos;
 	private final EntradaRepository entradas;
@@ -106,7 +106,7 @@ public class ProcesoService {
 
 	// ─── Consultas ───
 
-	/** Lo que no se ha entregado: el empleado ve todo, Paola sus trámites y Oscar sus servicios. */
+	/** Lo que no se ha entregado: el empleado ve cada uno, Paola sus trámites y Oscar sus servicios. */
 	@Transactional(readOnly = true)
 	public List<ProcesoResponse> listar(UsuarioActual yo) {
 		List<Proceso> activos = procesos.findByEstadoNotOrderByFechaIngresoDesc(Proceso.ENTREGADO);
@@ -183,7 +183,7 @@ public class ProcesoService {
 	}
 
 	/**
-	 * El cobro con lo acordado en mostrador: cancelado (ya pagó todo), anticipo (se descuenta) o
+	 * El cobro con lo acordado en mostrador: cancelado (ya pagó completo), anticipo (se descuenta) o
 	 * pendiente. Sin lo del mostrador, se conserva el anticipo que ya tenía.
 	 */
 	static void aplicarCobro(Proceso p, BigDecimal total, String detalle) {
