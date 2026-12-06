@@ -71,6 +71,8 @@ public abstract class PruebaApi extends PruebaIntegracion {
 		jdbc.update("DELETE FROM linea_pedido");
 		jdbc.update("DELETE FROM pedido");
 		jdbc.update("DELETE FROM reclamo");
+		jdbc.update("DELETE FROM linea_devolucion");
+		jdbc.update("DELETE FROM devolucion");
 		jdbc.update("DELETE FROM linea_compra");
 		jdbc.update("DELETE FROM compra");
 		jdbc.update("DELETE FROM linea_comprobante");

@@ -35,6 +35,11 @@ public enum Categoria {
 		return prefijo;
 	}
 
+	/** Quién la administra (Paola u Oscar). */
+	public Rol dueno() {
+		return dueno;
+	}
+
 	/** ¿Este rol administra esta categoría? */
 	public boolean laAdministra(Rol rol) {
 		return dueno == rol;

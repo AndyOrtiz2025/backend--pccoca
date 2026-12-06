@@ -1,0 +1,87 @@
+# Devoluciones de clientes (D-000001): lo que devuelve y lo que se lleva a cambio, con copia del
+# producto de ese día. Nunca se devuelve dinero: el saldo a favor se usa completo.
+databaseChangeLog:
+
+  - changeSet:
+      id: 006-01-devolucion
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              CREATE TABLE devolucion (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                numero VARCHAR(12) NOT NULL,
+                fecha TIMESTAMPTZ NOT NULL,
+                usuario_id UUID NOT NULL,
+                usuario VARCHAR(20) NOT NULL,
+                atendio VARCHAR(60) NOT NULL,
+                comprobante_id UUID,
+                numero_compra VARCHAR(10),
+                vez INT,
+                fecha_compra DATE NOT NULL,
+                dias INT NOT NULL,
+                autorizo_por VARCHAR(10),
+                autorizo_motivo VARCHAR(150),
+                saldo NUMERIC(12,2) NOT NULL,
+                total_llevo NUMERIC(12,2) NOT NULL,
+                diferencia NUMERIC(12,2) NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_devolucion PRIMARY KEY (id),
+                CONSTRAINT uk_devolucion_numero UNIQUE (numero),
+                CONSTRAINT fk_devolucion_usuario FOREIGN KEY (usuario_id) REFERENCES usuario (id),
+                CONSTRAINT fk_devolucion_comprobante FOREIGN KEY (comprobante_id) REFERENCES comprobante (id),
+                CONSTRAINT ck_devolucion_autorizo CHECK ((autorizo_por IS NULL) = (autorizo_motivo IS NULL)
+                  AND (autorizo_por IS NULL OR autorizo_por IN ('Paola', 'Oscar'))),
+                CONSTRAINT ck_devolucion_comprobante CHECK ((comprobante_id IS NULL) = (vez IS NULL)),
+                CONSTRAINT ck_devolucion_montos CHECK (saldo >= 0 AND total_llevo >= saldo
+                  AND diferencia = total_llevo - saldo AND dias >= 0)
+              );
+              CREATE INDEX idx_devolucion_fecha ON devolucion (fecha);
+              CREATE INDEX idx_devolucion_comprobante ON devolucion (comprobante_id);
+
+  - changeSet:
+      id: 006-02-linea-devolucion
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              CREATE TABLE linea_devolucion (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                devolucion_id UUID NOT NULL,
+                lado VARCHAR(8) NOT NULL,
+                orden INT NOT NULL,
+                producto_id UUID NOT NULL,
+                codigo VARCHAR(8) NOT NULL,
+                nombre VARCHAR(120) NOT NULL,
+                presentacion VARCHAR(8) NOT NULL,
+                nombre_paquete VARCHAR(20),
+                nombre_unidad VARCHAR(20),
+                cantidad INT NOT NULL,
+                precio_unitario NUMERIC(12,2) NOT NULL,
+                subtotal NUMERIC(12,2) NOT NULL,
+                estado VARCHAR(12),
+                nota VARCHAR(120),
+                costo_unitario NUMERIC(12,2),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_linea_devolucion PRIMARY KEY (id),
+                CONSTRAINT uk_linea_devolucion_orden UNIQUE (devolucion_id, orden),
+                CONSTRAINT fk_linea_devolucion_devolucion FOREIGN KEY (devolucion_id) REFERENCES devolucion (id),
+                CONSTRAINT fk_linea_devolucion_producto FOREIGN KEY (producto_id) REFERENCES producto (id),
+                CONSTRAINT ck_linea_devolucion_lado CHECK (lado IN ('devuelto', 'llevo')),
+                CONSTRAINT ck_linea_devolucion_estado CHECK ((lado = 'devuelto') = (estado IS NOT NULL)
+                  AND (estado IS NULL OR estado IN ('buen_estado', 'defectuoso'))),
+                CONSTRAINT ck_linea_devolucion_presentacion CHECK (presentacion IN ('unidad', 'paquete')),
+                CONSTRAINT ck_linea_devolucion_montos CHECK (cantidad > 0 AND precio_unitario >= 0 AND subtotal >= 0)
+              );
+              CREATE INDEX idx_linea_devolucion_producto ON linea_devolucion (producto_id);
+
+  - changeSet:
+      id: 006-03-reclamo-devolucion
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              ALTER TABLE reclamo ADD CONSTRAINT fk_reclamo_devolucion
+                FOREIGN KEY (devolucion_id) REFERENCES devolucion (id);

@@ -33,7 +33,7 @@ public final class ReglasVenta {
 	}
 
 	/** Por paquete solo si tiene paquete y la caja se vende (si solo se guarda en bodega, no). */
-	static boolean permitePaquete(Producto p) {
+	public static boolean permitePaquete(Producto p) {
 		return p.esFraccionable() && p.seVendeLaCaja();
 	}
 
@@ -55,7 +55,7 @@ public final class ReglasVenta {
 	 * Precio según presentación y cantidad. El mayoreo solo existe en Librería y Productos Varios,
 	 * desde la cantidad configurada y si de verdad es más barato.
 	 */
-	static Precio calcularPrecio(Producto p, Presentacion presentacion, int cantidad) {
+	public static Precio calcularPrecio(Producto p, Presentacion presentacion, int cantidad) {
 		boolean admite = p.getCategoria() != Categoria.TECNOLOGIA;
 		BigDecimal normal;
 		Integer desde;
@@ -83,12 +83,12 @@ public final class ReglasVenta {
 	}
 
 	/** "Caja" o "Paquete" para el comprobante. */
-	static String nombrePaquete(Producto p, Presentacion presentacion) {
+	public static String nombrePaquete(Producto p, Presentacion presentacion) {
 		return presentacion == Presentacion.PAQUETE ? p.nombreDelPaquete() : null;
 	}
 
 	/** "Metro", "Yarda"… solo si se vendió suelto y la unidad tiene nombre propio. */
-	static String nombreUnidad(Producto p, Presentacion presentacion) {
+	public static String nombreUnidad(Producto p, Presentacion presentacion) {
 		String nombre = p.getNombreUnidad() == null ? "" : p.getNombreUnidad().trim();
 		boolean propio = !nombre.isEmpty() && !nombre.toLowerCase(Locale.ROOT).equals("unidad");
 		return presentacion == Presentacion.UNIDAD && propio ? nombre : null;
