@@ -28,7 +28,29 @@ final class ReglasProceso {
 	}
 
 	/** Un archivo ya revisado, listo para guardar. */
-	record ArchivoListo(String nombre, String tipo, byte[] datos) {
+	static final class ArchivoListo {
+
+		private final String nombre;
+		private final String tipo;
+		private final byte[] datos;
+
+		ArchivoListo(String nombre, String tipo, byte[] datos) {
+			this.nombre = nombre;
+			this.tipo = tipo;
+			this.datos = datos;
+		}
+
+		String nombre() {
+			return nombre;
+		}
+
+		String tipo() {
+			return tipo;
+		}
+
+		byte[] datos() {
+			return datos;
+		}
 	}
 
 	static BusinessException invalido(String mensaje) {

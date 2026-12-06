@@ -156,9 +156,10 @@ public class EntradaService {
 		String notasTexto = ReglasProceso.opcional(d.notas(), 500);
 		CobroServicio cobro = cobroServicio(d.servicioId(), d.opcionId());
 		Servicio servicio = cobro.servicio();
-		Entrada e = entradas.save(Entrada.deServicio(base(yo, cliente, notasTexto, hora.ahora()),
-				servicio == null ? null : servicio.getId(), servicio == null ? null : servicio.getNombre(),
-				cobro.total(), cobro.detalle(), d.equipo(), marcaModelo, falla, accesorios));
+		Entrada.ServicioElegido elegido = new Entrada.ServicioElegido(servicio == null ? null : servicio.getId(),
+				servicio == null ? null : servicio.getNombre(), cobro.total(), cobro.detalle());
+		Entrada e = entradas.save(Entrada.deServicio(base(yo, cliente, notasTexto, hora.ahora()), elegido,
+				new Entrada.Equipo(d.equipo(), marcaModelo, falla, accesorios)));
 		return vista.entrada(e, List.of(), false);
 	}
 

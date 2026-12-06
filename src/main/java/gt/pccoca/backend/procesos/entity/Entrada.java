@@ -148,18 +148,25 @@ public class Entrada extends BaseEntity {
 		return e;
 	}
 
-	public static Entrada deServicio(Base b, UUID servicioId, String servicioNombre, BigDecimal cobroTotal,
-			String cobroDetalle, String equipo, String marcaModelo, String falla, List<String> accesorios) {
+	/** El servicio elegido del catálogo y su precio fijo (cada dato puede faltar). */
+	public record ServicioElegido(UUID id, String nombre, BigDecimal total, String detalle) {
+	}
+
+	/** El equipo que deja el cliente. */
+	public record Equipo(String tipo, String marcaModelo, String falla, List<String> accesorios) {
+	}
+
+	public static Entrada deServicio(Base b, ServicioElegido servicio, Equipo equipo) {
 		Entrada e = new Entrada(SERVICIO, b.fecha(), b.usuarioId(), b.enviadaPor(), b.clienteNombre(),
 				b.clienteTelefono(), b.notas());
-		e.servicioId = servicioId;
-		e.servicioNombre = servicioNombre;
-		e.cobroTotal = cobroTotal;
-		e.cobroDetalle = cobroDetalle;
-		e.equipo = equipo;
-		e.marcaModelo = marcaModelo;
-		e.falla = falla;
-		e.accesorios.addAll(accesorios);
+		e.servicioId = servicio.id();
+		e.servicioNombre = servicio.nombre();
+		e.cobroTotal = servicio.total();
+		e.cobroDetalle = servicio.detalle();
+		e.equipo = equipo.tipo();
+		e.marcaModelo = equipo.marcaModelo();
+		e.falla = equipo.falla();
+		e.accesorios.addAll(equipo.accesorios());
 		return e;
 	}
 

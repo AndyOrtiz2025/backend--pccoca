@@ -135,7 +135,7 @@ public class Proceso extends BaseEntity {
 		return Entrada.TRAMITE.equals(tipo);
 	}
 
-	public boolean entregado() {
+	public boolean yaEntregado() {
 		return ENTREGADO.equals(estado);
 	}
 

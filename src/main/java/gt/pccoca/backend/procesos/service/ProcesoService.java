@@ -238,7 +238,7 @@ public class ProcesoService {
 			return propio(yo, id);
 		}
 		// El mostrador escribe en cualquiera que no se haya entregado.
-		return procesos.findConBloqueo(id).filter(p -> !p.entregado())
+		return procesos.findConBloqueo(id).filter(p -> !p.yaEntregado())
 				.orElseThrow(() -> conflicto("Ese trámite o servicio ya no está en proceso"));
 	}
 
@@ -421,7 +421,7 @@ public class ProcesoService {
 	private Proceso propio(UsuarioActual yo, UUID id) {
 		Proceso p = procesos.findConBloqueo(id).filter(x -> x.getResponsable().equals(yo.rol().valor()))
 				.orElseThrow(() -> BusinessException.notFound("Ese trámite o servicio ya no existe"));
-		if (p.entregado()) {
+		if (p.yaEntregado()) {
 			throw conflicto("Ya se entregó al cliente");
 		}
 		return p;
