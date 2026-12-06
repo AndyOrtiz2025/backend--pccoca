@@ -17,6 +17,7 @@ import org.springframework.stereotype.Component;
 /**
  * Lleva la cuenta de desde cuándo está agotado cada producto o desde cuándo hay que abrir o pedir
  * cajas: así el aviso sale una sola vez, y si vuelve a pasar después de reabastecer, sale de nuevo.
+ * Se pone al día cada minuto ({@link SincronizarAvisosStock}); consultar los avisos no cambia nada.
  */
 @Component
 public class AvisosStock {
@@ -69,30 +70,41 @@ public class AvisosStock {
 		return tipos;
 	}
 
-	/** Pone al día los avisos con el stock de ahora y devuelve los vigentes con su fecha. */
-	public Map<Tipo, Map<UUID, Instant>> sincronizar(List<Producto> productos, Instant ahora) {
+	private Map<String, Instant> guardados() {
 		Map<String, Instant> guardados = new HashMap<>();
 		jdbc.query("SELECT producto_id, tipo, desde FROM aviso_stock",
 				rs -> {
 					guardados.put(rs.getObject("producto_id", UUID.class) + ":" + rs.getString("tipo"),
 							rs.getTimestamp("desde").toInstant());
 				});
+		return guardados;
+	}
+
+	/** Los avisos vigentes con su fecha (solo lee). */
+	public Map<Tipo, Map<UUID, Instant>> vigentes() {
 		Map<Tipo, Map<UUID, Instant>> vigentes = new EnumMap<>(Tipo.class);
 		for (Tipo t : Tipo.values()) {
 			vigentes.put(t, new HashMap<>());
 		}
+		guardados().forEach((clave, desde) -> {
+			String[] partes = clave.split(":");
+			vigentes.get(Tipo.de(partes[1])).put(UUID.fromString(partes[0]), desde);
+		});
+		return vigentes;
+	}
+
+	/** Pone al día los avisos con el stock de ahora. */
+	public void sincronizar(List<Producto> productos, Instant ahora) {
+		Map<String, Instant> guardados = guardados();
 		Set<String> siguen = new HashSet<>();
 		for (Producto p : productos) {
 			for (Tipo t : queToca(p)) {
 				String clave = p.getId() + ":" + t.valor;
 				siguen.add(clave);
-				Instant desde = guardados.get(clave);
-				if (desde == null) {
-					desde = ahora;
+				if (!guardados.containsKey(clave)) {
 					jdbc.update("INSERT INTO aviso_stock (producto_id, tipo, desde) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
 							p.getId(), t.valor, Timestamp.from(ahora));
 				}
-				vigentes.get(t).put(p.getId(), desde);
 			}
 		}
 		for (String clave : guardados.keySet()) {
@@ -102,6 +114,5 @@ public class AvisosStock {
 						Tipo.de(partes[1]).valor);
 			}
 		}
-		return vigentes;
 	}
 }

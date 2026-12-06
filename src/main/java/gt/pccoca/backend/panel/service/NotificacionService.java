@@ -98,20 +98,20 @@ public class NotificacionService {
 	// ─── Consultas ───
 
 	/** Todos los avisos vigentes de quien entra, los más nuevos primero. */
-	@Transactional
+	@Transactional(readOnly = true)
 	public List<NotificacionResponse> todas(UsuarioActual yo) {
 		return vigentes(yo, hora.ahora());
 	}
 
 	/** La campanita: las 30 más nuevas y cuántas hay sin leer. */
-	@Transactional
+	@Transactional(readOnly = true)
 	public CampanitaResponse campanita(UsuarioActual yo) {
 		List<NotificacionResponse> todas = vigentes(yo, hora.ahora());
 		return new CampanitaResponse(todas.stream().limit(CAMPANITA).toList(),
 				(int) todas.stream().filter(n -> !n.leida()).count(), todas.size());
 	}
 
-	@Transactional
+	@Transactional(readOnly = true)
 	public int sinLeer(UsuarioActual yo) {
 		return (int) vigentes(yo, hora.ahora()).stream().filter(n -> !n.leida()).count();
 	}
@@ -197,8 +197,10 @@ public class NotificacionService {
 	private List<Aviso> avisos(UsuarioActual yo, Instant ahora) {
 		Instant desde = ahora.minus(NO_LEIDAS).minus(LEIDAS);
 		List<Producto> todos = productos.findAll();
-		Map<Tipo, Map<UUID, Instant>> stock = avisosStock.sincronizar(todos, ahora);
+		Map<Tipo, Map<UUID, Instant>> stock = avisosStock.vigentes();
 		Map<UUID, Producto> porId = todos.stream().collect(Collectors.toMap(Producto::getId, Function.identity()));
+		// Un aviso de un producto que ya no existe no se muestra.
+		stock.values().forEach(m -> m.keySet().retainAll(porId.keySet()));
 		if (yo.rol() == Rol.EMPLEADO) {
 			List<Aviso> lista = new ArrayList<>(listos());
 			lista.addAll(entendidos(yo, desde));

@@ -67,7 +67,7 @@ final class DatosConFormato {
 		LocalDate f;
 		try {
 			f = LocalDate.of(Integer.parseInt(m.group(3)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(1)));
-		} catch (DateTimeException e) {
+		} catch (DateTimeException | NumberFormatException e) {
 			throw invalido("Esa fecha no existe");
 		}
 		if (nacimiento && f.isAfter(hoy)) {

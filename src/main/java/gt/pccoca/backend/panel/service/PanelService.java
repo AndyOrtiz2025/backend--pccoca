@@ -103,7 +103,7 @@ public class PanelService {
 
 	// ─── Números del menú ───
 
-	@Transactional
+	@Transactional(readOnly = true)
 	public Map<String, Integer> contadores(UsuarioActual yo) {
 		Map<String, Integer> c = new LinkedHashMap<>();
 		if (yo.rol() == Rol.EMPLEADO) {
