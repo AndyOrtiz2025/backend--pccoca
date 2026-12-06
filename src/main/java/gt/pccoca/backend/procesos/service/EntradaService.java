@@ -107,7 +107,7 @@ public class EntradaService {
 
 		Tramite tramite = tramites.findById(uuid(d.tramiteId())).filter(Tramite::isActivo)
 				.orElseThrow(() -> conflicto("Ese trámite ya no está en el catálogo"));
-		// El anticipo no puede cubrir todo el precio: en ese caso es "Cancelado".
+		// Si el anticipo cubre todo el precio, en realidad el pago está cancelado.
 		Precio precio = tramite.getPrecio();
 		BigDecimal tope = precio.getMontoMax() != null ? precio.getMontoMax() : precio.getMonto();
 		if (anticipo != null && tope != null && anticipo.compareTo(tope) >= 0) {

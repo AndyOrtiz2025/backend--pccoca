@@ -37,23 +37,19 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * Trámites (Paola) y servicios (Oscar) en proceso: estados, cobro, notas con el mostrador,
- * archivos para entregar, tarjeta SAT y entrega. El empleado ve todo en Seguimiento.
+ * Trámites de Paola y servicios de Oscar en proceso, con sus estados, cobro, notas con el
+ * mostrador, archivos para entregar, tarjeta SAT y entrega. El empleado ve todo en Seguimiento.
  */
 @Service
 public class ProcesoService {
 
 	/** Los documentos de los clientes se borran 30 días después de entregar o descartar (decidido por Andy). */
 	public static final Duration GUARDAR_DOCUMENTOS = Duration.ofDays(30);
-	private static final Logger LOG = LoggerFactory.getLogger(ProcesoService.class);
 	private static final Set<String> ESTADOS_ADMIN = Set.of("recibido", "en_proceso", "listo");
 	private static final Pattern NIT = Pattern.compile("^\\d{1,12}-?[\\dK]$");
 	private static final Pattern CORREO = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
@@ -82,13 +78,35 @@ public class ProcesoService {
 		this.hora = hora;
 	}
 
-	/** Un archivo listo para descargar. */
-	public record Descarga(String nombre, String tipo, byte[] datos) {
+	/** Un archivo listo para descargar (clase y no record: lleva un arreglo de bytes). */
+	public static final class Descarga {
+
+		private final String nombre;
+		private final String tipo;
+		private final byte[] datos;
+
+		Descarga(String nombre, String tipo, byte[] datos) {
+			this.nombre = nombre;
+			this.tipo = tipo;
+			this.datos = datos;
+		}
+
+		public String nombre() {
+			return nombre;
+		}
+
+		public String tipo() {
+			return tipo;
+		}
+
+		public byte[] datos() {
+			return datos.clone();
+		}
 	}
 
 	// ─── Consultas ───
 
-	/** Lo que no se ha entregado. Empleado: todo (Seguimiento); Paola: trámites; Oscar: servicios. */
+	/** Lo que no se ha entregado: el empleado ve todo, Paola sus trámites y Oscar sus servicios. */
 	@Transactional(readOnly = true)
 	public List<ProcesoResponse> listar(UsuarioActual yo) {
 		List<Proceso> activos = procesos.findByEstadoNotOrderByFechaIngresoDesc(Proceso.ENTREGADO);
@@ -363,16 +381,6 @@ public class ProcesoService {
 	}
 
 	// ─── Borrado de documentos a los 30 días ───
-
-	/** Cada madrugada (hora de Guatemala). */
-	@Scheduled(cron = "0 15 4 * * *", zone = "America/Guatemala")
-	@Transactional
-	public void borradoDiario() {
-		int n = borrarDocumentosVencidos();
-		if (n > 0) {
-			LOG.info("Se borraron los documentos de {} entradas (30 días después de entregar o descartar)", n);
-		}
-	}
 
 	/**
 	 * Borra los documentos (DPI, recibos) y los datos que dictó el cliente de las entradas que se
