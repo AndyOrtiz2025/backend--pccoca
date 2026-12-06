@@ -1,6 +1,5 @@
 package gt.pccoca.backend.ventas.entity;
 
-import gt.pccoca.backend.shared.persistence.BaseEntity;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -19,24 +18,7 @@ import java.util.UUID;
  */
 @Entity
 @Table(name = "comprobante")
-public class Comprobante extends BaseEntity {
-
-	@Column(nullable = false, updatable = false, length = 10)
-	private String numero;
-
-	@Column(nullable = false, updatable = false)
-	private Instant fecha;
-
-	@Column(name = "usuario_id", nullable = false, updatable = false)
-	private UUID usuarioId;
-
-	/** Usuario que vendió (con él cada empleado ve sus ventas). */
-	@Column(nullable = false, updatable = false, length = 20)
-	private String usuario;
-
-	/** "Atendió: Carlos" (copia del nombre de ese día). */
-	@Column(nullable = false, updatable = false, length = 60)
-	private String atendio;
+public class Comprobante extends DocumentoDeMostrador {
 
 	/** Antes del vale; solo si hubo vale. */
 	@Column(precision = 12, scale = 2, updatable = false)
@@ -63,11 +45,7 @@ public class Comprobante extends BaseEntity {
 	}
 
 	public Comprobante(String numero, Instant fecha, UUID usuarioId, String usuario, String atendio) {
-		this.numero = numero;
-		this.fecha = fecha;
-		this.usuarioId = usuarioId;
-		this.usuario = usuario;
-		this.atendio = atendio;
+		super(numero, fecha, usuarioId, usuario, atendio);
 	}
 
 	public void agregar(LineaComprobante linea) {
@@ -82,22 +60,6 @@ public class Comprobante extends BaseEntity {
 		this.valeMonto = valeMonto;
 		this.valeAutorizo = valeAutorizo;
 		this.valeMotivo = valeMotivo;
-	}
-
-	public String getNumero() {
-		return numero;
-	}
-
-	public Instant getFecha() {
-		return fecha;
-	}
-
-	public String getUsuario() {
-		return usuario;
-	}
-
-	public String getAtendio() {
-		return atendio;
 	}
 
 	public BigDecimal getSubtotal() {

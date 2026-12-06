@@ -129,9 +129,8 @@ public class VentaService {
 			}
 			if (l.tipo() == TipoLinea.VENTA) {
 				Producto p = l.producto();
-				comprobante.agregar(new LineaComprobante(p.getId(), p.getCodigo(), p.getNombre(), l.presentacion(),
-						ReglasVenta.nombrePaquete(p, l.presentacion()), ReglasVenta.nombreUnidad(p, l.presentacion()),
-						l.cantidad(), l.precio().unitario(), l.subtotal(), costoSalida));
+				comprobante.agregar(new LineaComprobante(ReglasVenta.copia(p, l.presentacion(), l.cantidad(),
+						l.precio().unitario(), l.subtotal()), costoSalida));
 			}
 		}
 

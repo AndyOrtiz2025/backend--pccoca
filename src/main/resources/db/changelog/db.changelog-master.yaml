@@ -10,3 +10,5 @@ databaseChangeLog:
       file: db/changelog/changes/004-ventas.yaml
   - include:
       file: db/changelog/changes/005-compras.yaml
+  - include:
+      file: db/changelog/changes/006-devoluciones.yaml

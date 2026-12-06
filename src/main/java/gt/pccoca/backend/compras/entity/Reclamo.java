@@ -83,6 +83,14 @@ public class Reclamo extends BaseEntity {
 		this.fecha = fecha;
 	}
 
+	/** Defectuoso que devolvió un cliente: el reclamo viene de esa devolución. */
+	public static Reclamo deDevolucion(UUID proveedorId, String admin, UUID devolucionId, UUID productoId,
+			Presentacion presentacion, int cantidad, BigDecimal costoUnitario, String motivo, Instant fecha) {
+		Reclamo r = new Reclamo(proveedorId, admin, null, productoId, presentacion, cantidad, costoUnitario, motivo, fecha);
+		r.devolucionId = devolucionId;
+		return r;
+	}
+
 	public void resolver(EstadoReclamo estado, Instant fecha, String por, BigDecimal monto, String nota) {
 		this.estado = estado;
 		this.resueltoFecha = fecha;
