@@ -135,7 +135,7 @@ public class ClienteService {
 		DatoRequest limpio = revisarDato(d);
 		ClienteFrecuente c = editable(id);
 		if (datos.countByClienteId(id) >= ReglasCliente.MAX_DATOS) {
-			throw conflicto("Máximo " + ReglasCliente.MAX_DATOS + " datos por cliente");
+			throw ReglasCliente.limite(ReglasCliente.MAX_DATOS, "datos");
 		}
 		datos.save(new DatoCliente(id, limpio.nombre(), limpio.valor()));
 		c.tocar(hora.ahora());
@@ -167,7 +167,7 @@ public class ClienteService {
 		String clave = ReglasCliente.contrasena(d.contrasena());
 		ClienteFrecuente c = editable(id);
 		if (contrasenas.countByClienteId(id) >= ReglasCliente.MAX_CONTRASENAS) {
-			throw conflicto("Máximo " + ReglasCliente.MAX_CONTRASENAS + " contraseñas por cliente");
+			throw ReglasCliente.limite(ReglasCliente.MAX_CONTRASENAS, "contraseñas");
 		}
 		Instant ahora = hora.ahora();
 		contrasenas.save(new ContrasenaCliente(id, servicio, ReglasCliente.opcional(d.usuario(), ReglasCliente.MAX_USUARIO),
@@ -212,7 +212,7 @@ public class ClienteService {
 		}
 		ClienteFrecuente c = editable(id);
 		if (archivos.countByClienteId(id) + lista.size() > ReglasCliente.MAX_ARCHIVOS) {
-			throw conflicto("Máximo " + ReglasCliente.MAX_ARCHIVOS + " archivos por cliente");
+			throw ReglasCliente.limite(ReglasCliente.MAX_ARCHIVOS, "archivos");
 		}
 		Instant ahora = hora.ahora();
 		List<ArchivoClienteResponse> subidos = ReglasProceso.preparar(lista).stream().map(a -> {

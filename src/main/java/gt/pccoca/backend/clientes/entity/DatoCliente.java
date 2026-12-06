@@ -25,10 +25,11 @@ public class DatoCliente extends BaseEntity {
 
 	public DatoCliente(UUID clienteId, String nombre, String valor) {
 		this.clienteId = clienteId;
-		cambiar(nombre, valor);
+		this.nombre = nombre;
+		this.valor = valor;
 	}
 
-	public final void cambiar(String nombre, String valor) {
+	public void cambiar(String nombre, String valor) {
 		this.nombre = nombre;
 		this.valor = valor;
 	}

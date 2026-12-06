@@ -54,6 +54,15 @@ final class ReglasCliente {
 		return BusinessException.conflict("CLIENTE_NO_VALIDO", mensaje);
 	}
 
+	static BusinessException muyLargo(int maximo) {
+		return invalido(String.format("Máximo %d caracteres", maximo));
+	}
+
+	/** "Máximo 30 datos por cliente". */
+	static BusinessException limite(int maximo, String que) {
+		return conflicto(String.format("Máximo %d %s por cliente", maximo, que));
+	}
+
 	/** Obligatorio, sin espacios de más, hasta {@code maximo} caracteres. */
 	static String texto(String valor, int maximo, String siFalta) {
 		String limpio = valor == null ? "" : valor.strip();
@@ -61,7 +70,7 @@ final class ReglasCliente {
 			throw invalido(siFalta);
 		}
 		if (limpio.length() > maximo) {
-			throw invalido("Máximo " + maximo + " caracteres");
+			throw muyLargo(maximo);
 		}
 		return limpio;
 	}
@@ -73,7 +82,7 @@ final class ReglasCliente {
 		}
 		String limpio = valor.strip();
 		if (limpio.length() > maximo) {
-			throw invalido("Máximo " + maximo + " caracteres");
+			throw muyLargo(maximo);
 		}
 		return limpio;
 	}
@@ -84,7 +93,7 @@ final class ReglasCliente {
 			throw invalido("Escribe el nombre");
 		}
 		if (limpio.length() > MAX_NOMBRE) {
-			throw invalido("Máximo " + MAX_NOMBRE + " caracteres");
+			throw muyLargo(MAX_NOMBRE);
 		}
 		return limpio;
 	}
@@ -95,7 +104,7 @@ final class ReglasCliente {
 			throw invalido("Escribe la contraseña");
 		}
 		if (valor.length() > MAX_CONTRASENA) {
-			throw invalido("Máximo " + MAX_CONTRASENA + " caracteres");
+			throw muyLargo(MAX_CONTRASENA);
 		}
 		return valor;
 	}
@@ -154,7 +163,7 @@ final class ReglasCliente {
 			}
 			default -> {
 				if (v.length() > MAX_VALOR) {
-					throw invalido("Máximo " + MAX_VALOR + " caracteres");
+					throw muyLargo(MAX_VALOR);
 				}
 				return v;
 			}

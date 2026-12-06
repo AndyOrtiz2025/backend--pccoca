@@ -39,11 +39,15 @@ public class ContrasenaCliente extends BaseEntity {
 	public ContrasenaCliente(UUID clienteId, String servicio, String usuario, String nota, String cifrada,
 			Instant ahora) {
 		this.clienteId = clienteId;
-		cambiar(servicio, usuario, nota, cifrada, ahora);
+		this.servicio = servicio;
+		this.usuario = usuario;
+		this.nota = nota;
+		this.contrasenaCifrada = cifrada;
+		this.actualizada = ahora;
 	}
 
 	/** {@code cifrada} null: se queda la contraseña que tenía. */
-	public final void cambiar(String servicio, String usuario, String nota, String cifrada, Instant ahora) {
+	public void cambiar(String servicio, String usuario, String nota, String cifrada, Instant ahora) {
 		this.servicio = servicio;
 		this.usuario = usuario;
 		this.nota = nota;

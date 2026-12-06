@@ -29,10 +29,12 @@ public class ClienteFrecuente extends BaseEntity {
 	}
 
 	public ClienteFrecuente(String nombre, Instant ahora) {
-		renombrar(nombre, ahora);
+		this.nombre = nombre;
+		this.nombreNormalizado = Textos.normalizar(nombre);
+		this.actualizado = ahora;
 	}
 
-	public final void renombrar(String nombre, Instant ahora) {
+	public void renombrar(String nombre, Instant ahora) {
 		this.nombre = nombre;
 		this.nombreNormalizado = Textos.normalizar(nombre);
 		this.actualizado = ahora;
