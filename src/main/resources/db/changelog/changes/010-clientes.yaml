@@ -1,0 +1,102 @@
+# Clientes frecuentes de trámites (solo Paola): datos libres, contraseñas cifradas (AES-GCM),
+# archivos y notas. Un cliente se desactiva, nunca se borra.
+databaseChangeLog:
+  - changeSet:
+      id: 010-01-cliente-frecuente
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              CREATE TABLE cliente_frecuente (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                nombre VARCHAR(80) NOT NULL,
+                nombre_normalizado VARCHAR(80) NOT NULL,
+                activo BOOLEAN NOT NULL DEFAULT TRUE,
+                actualizado TIMESTAMPTZ NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_cliente_frecuente PRIMARY KEY (id),
+                CONSTRAINT uq_cliente_frecuente_nombre UNIQUE (nombre_normalizado)
+              );
+              CREATE TABLE dato_cliente (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                cliente_id UUID NOT NULL,
+                nombre VARCHAR(40) NOT NULL,
+                valor VARCHAR(120) NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_dato_cliente PRIMARY KEY (id),
+                CONSTRAINT fk_dato_cliente_cliente FOREIGN KEY (cliente_id) REFERENCES cliente_frecuente (id)
+              );
+              CREATE INDEX idx_dato_cliente_cliente ON dato_cliente (cliente_id, created_at);
+              CREATE TABLE contrasena_cliente (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                cliente_id UUID NOT NULL,
+                servicio VARCHAR(60) NOT NULL,
+                usuario VARCHAR(80),
+                contrasena_cifrada TEXT NOT NULL,
+                nota VARCHAR(200),
+                actualizada TIMESTAMPTZ NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_contrasena_cliente PRIMARY KEY (id),
+                CONSTRAINT fk_contrasena_cliente_cliente FOREIGN KEY (cliente_id) REFERENCES cliente_frecuente (id),
+                CONSTRAINT ck_contrasena_cliente_cifrada CHECK (contrasena_cifrada LIKE 'v1:%')
+              );
+              CREATE INDEX idx_contrasena_cliente_cliente ON contrasena_cliente (cliente_id, created_at);
+              CREATE TABLE nota_cliente (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                cliente_id UUID NOT NULL,
+                texto VARCHAR(500) NOT NULL,
+                fecha TIMESTAMPTZ NOT NULL,
+                editada TIMESTAMPTZ,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_nota_cliente PRIMARY KEY (id),
+                CONSTRAINT fk_nota_cliente_cliente FOREIGN KEY (cliente_id) REFERENCES cliente_frecuente (id)
+              );
+              CREATE INDEX idx_nota_cliente_cliente ON nota_cliente (cliente_id, fecha);
+
+  - changeSet:
+      id: 010-02-archivo-de-cliente
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              ALTER TABLE archivo ADD COLUMN cliente_id UUID;
+              ALTER TABLE archivo ADD CONSTRAINT fk_archivo_cliente
+                FOREIGN KEY (cliente_id) REFERENCES cliente_frecuente (id);
+              ALTER TABLE archivo DROP CONSTRAINT ck_archivo_de;
+              ALTER TABLE archivo ADD CONSTRAINT ck_archivo_de
+                CHECK (num_nonnulls(entrada_id, proceso_id, cliente_id) = 1);
+              CREATE INDEX idx_archivo_cliente ON archivo (cliente_id);
+
+  # Las contraseñas de ejemplo están cifradas con la llave de desarrollo (application-dev.yaml).
+  - changeSet:
+      id: 010-03-clientes-desarrollo
+      author: andy
+      context: dev
+      changes:
+        - sql:
+            sql: >
+              INSERT INTO cliente_frecuente (nombre, nombre_normalizado, activo, actualizado, created_at) VALUES
+                ('Ana Ramírez', 'ana ramirez', TRUE, '2026-10-02T15:30:00Z', '2026-06-10T15:00:00Z'),
+                ('Pedro Gómez', 'pedro gomez', TRUE, '2026-05-20T14:00:00Z', '2026-05-20T14:00:00Z'),
+                ('Comité de Feria', 'comite de feria', FALSE, '2026-03-01T15:00:00Z', '2026-01-15T15:00:00Z');
+              INSERT INTO dato_cliente (cliente_id, nombre, valor, created_at) VALUES
+                ((SELECT id FROM cliente_frecuente WHERE nombre_normalizado = 'ana ramirez'), 'DPI', '1588 25684 1306', '2026-06-10T15:00:00Z'),
+                ((SELECT id FROM cliente_frecuente WHERE nombre_normalizado = 'ana ramirez'), 'NIT', '4492019-2', '2026-06-10T15:00:01Z'),
+                ((SELECT id FROM cliente_frecuente WHERE nombre_normalizado = 'ana ramirez'), 'Teléfono', '5412-8890', '2026-06-10T15:00:02Z'),
+                ((SELECT id FROM cliente_frecuente WHERE nombre_normalizado = 'pedro gomez'), 'Teléfono', '4021-7733', '2026-05-20T14:00:00Z'),
+                ((SELECT id FROM cliente_frecuente WHERE nombre_normalizado = 'pedro gomez'), 'Contador', 'Lic. Mario Pérez', '2026-05-20T14:00:01Z'),
+                ((SELECT id FROM cliente_frecuente WHERE nombre_normalizado = 'comite de feria'), 'NIT', '8812345-K', '2026-01-15T15:00:00Z');
+              INSERT INTO contrasena_cliente (cliente_id, servicio, usuario, contrasena_cifrada, nota, actualizada, created_at) VALUES
+                ((SELECT id FROM cliente_frecuente WHERE nombre_normalizado = 'ana ramirez'), 'Agencia Virtual SAT', '4492019-2',
+                  'v1:kI9ea/5nrBNNFdbPEUmEQf30cZlgi65EoWS+uv4F8vIk5h2et4NK', NULL, '2026-10-02T15:30:00Z', '2026-06-10T15:00:00Z'),
+                ((SELECT id FROM cliente_frecuente WHERE nombre_normalizado = 'ana ramirez'), 'Correo Gmail', 'ana.ramirez@gmail.com',
+                  'v1:dRlbopO3z/JV8H6IJqA1BfHJoGso99qSiVv/YL+IpTUZONfSqQ==', 'La recuperación llega a su teléfono', '2026-08-14T17:00:00Z', '2026-06-10T15:00:01Z'),
+                ((SELECT id FROM cliente_frecuente WHERE nombre_normalizado = 'pedro gomez'), 'RENAP', 'pgomez',
+                  'v1:d4uwqhDb1HBbUnUQCmQSxY9jJAfrykcRVUENko87PY3pXWZqNQ==', NULL, '2026-05-20T14:00:00Z', '2026-05-20T14:00:00Z');
+              INSERT INTO nota_cliente (cliente_id, texto, fecha) VALUES
+                ((SELECT id FROM cliente_frecuente WHERE nombre_normalizado = 'ana ramirez'),
+                  'Presenta IVA cada mes, viene los primeros días.', '2026-09-05T16:00:00Z');

@@ -8,8 +8,8 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Archivo subido: documento de una entrada (DPI, recibo: solo Paola) o archivo trabajado para
- * entregar al cliente. En disco se guarda con su id, nunca con el nombre que traía.
+ * Archivo subido: documento de una entrada (DPI, recibo: solo Paola), archivo trabajado para
+ * entregar al cliente o papel guardado en la ficha de un cliente frecuente (solo Paola). En disco se guarda con su id, nunca con el nombre que traía.
  */
 @Entity
 @Table(name = "archivo")
@@ -17,6 +17,7 @@ public class Archivo extends BaseEntity {
 
 	public static final String CARPETA_ENTRADAS = "entradas";
 	public static final String CARPETA_ENTREGAS = "entregas";
+	public static final String CARPETA_CLIENTES = "clientes";
 
 	@Column(nullable = false, updatable = false, length = 120)
 	private String nombre;
@@ -32,6 +33,9 @@ public class Archivo extends BaseEntity {
 
 	@Column(name = "proceso_id", updatable = false)
 	private UUID procesoId;
+
+	@Column(name = "cliente_id", updatable = false)
+	private UUID clienteId;
 
 	@Column(nullable = false, updatable = false)
 	private Instant subido;
@@ -66,8 +70,18 @@ public class Archivo extends BaseEntity {
 		return a;
 	}
 
+	public static Archivo deCliente(UUID clienteId, String nombre, String tipo, int tamano, Instant subido,
+			String por) {
+		Archivo a = new Archivo(nombre, tipo, tamano, subido, por);
+		a.clienteId = clienteId;
+		return a;
+	}
+
 	public String carpeta() {
-		return entradaId != null ? CARPETA_ENTRADAS : CARPETA_ENTREGAS;
+		if (entradaId != null) {
+			return CARPETA_ENTRADAS;
+		}
+		return procesoId != null ? CARPETA_ENTREGAS : CARPETA_CLIENTES;
 	}
 
 	public void borrado(Instant fecha) {
@@ -92,6 +106,10 @@ public class Archivo extends BaseEntity {
 
 	public UUID getProcesoId() {
 		return procesoId;
+	}
+
+	public UUID getClienteId() {
+		return clienteId;
 	}
 
 	public Instant getSubido() {

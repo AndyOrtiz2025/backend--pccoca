@@ -69,6 +69,10 @@ public abstract class PruebaApi extends PruebaIntegracion {
 	public static void limpiarBase(JdbcTemplate jdbc) {
 		jdbc.update("DELETE FROM historial_vaciado");
 		jdbc.update("DELETE FROM archivo");
+		jdbc.update("DELETE FROM nota_cliente");
+		jdbc.update("DELETE FROM contrasena_cliente");
+		jdbc.update("DELETE FROM dato_cliente");
+		jdbc.update("DELETE FROM cliente_frecuente");
 		jdbc.update("DELETE FROM nota_proceso");
 		jdbc.update("DELETE FROM proceso_accesorio");
 		jdbc.update("DELETE FROM proceso");
