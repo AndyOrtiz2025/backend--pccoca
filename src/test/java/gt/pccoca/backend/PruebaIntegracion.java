@@ -11,6 +11,7 @@ import org.springframework.test.context.ActiveProfiles;
 @SpringBootTest(properties = {
 		"pccoca.jwt.secret=secreto-de-pruebas-automaticas-con-mas-de-32-bytes",
 		"pccoca.app-origin=http://localhost:3000",
+		"pccoca.cifrado.clave=cHJ1ZWJhcy1hdXRvbWF0aWNhcy1wY2NvY2EtbGxhdmU=",
 		"pccoca.media.ruta=${java.io.tmpdir}/pccoca-pruebas-media" })
 @ActiveProfiles("test")
 @Import({ TestcontainersConfiguration.class, PruebaIntegracion.CorreoDePrueba.class })

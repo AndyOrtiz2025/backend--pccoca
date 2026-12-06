@@ -16,6 +16,9 @@ pccoca:
   jwt:
     # Solo para tu computadora. En producción JWT_SECRET es obligatorio y distinto.
     secret: ${JWT_SECRET:solo-para-desarrollo-local-pccoca-no-usar-en-produccion}
+  cifrado:
+    # Solo para tu computadora. En producción DATA_ENCRYPTION_KEY es obligatoria y distinta.
+    clave: ${DATA_ENCRYPTION_KEY:ZGVzYXJyb2xsby1sb2NhbC1wY2NvY2Etbm8tdXNhci0=}
 
 springdoc:
   api-docs:
