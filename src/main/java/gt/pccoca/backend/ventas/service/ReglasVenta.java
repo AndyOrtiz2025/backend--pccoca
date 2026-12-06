@@ -4,6 +4,7 @@ import gt.pccoca.backend.productos.entity.Categoria;
 import gt.pccoca.backend.productos.entity.Presentacion;
 import gt.pccoca.backend.productos.entity.Producto;
 import gt.pccoca.backend.shared.money.Dinero;
+import gt.pccoca.backend.ventas.entity.LineaConProducto;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
@@ -80,6 +81,13 @@ public final class ReglasVenta {
 	static BigDecimal costoActual(Producto p, Presentacion presentacion) {
 		BigDecimal costo = presentacion == Presentacion.PAQUETE ? p.getCostoPaquete() : p.getCosto();
 		return costo == null ? BigDecimal.ZERO : costo;
+	}
+
+	/** Copia del producto de hoy para la línea de un documento (comprobante, cambio). */
+	public static LineaConProducto.Copia copia(Producto p, Presentacion presentacion, int cantidad, BigDecimal precio,
+			BigDecimal subtotal) {
+		return new LineaConProducto.Copia(p.getId(), p.getCodigo(), p.getNombre(), presentacion,
+				nombrePaquete(p, presentacion), nombreUnidad(p, presentacion), cantidad, precio, subtotal);
 	}
 
 	/** "Caja" o "Paquete" para el comprobante. */

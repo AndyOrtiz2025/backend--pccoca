@@ -27,6 +27,7 @@ import gt.pccoca.backend.shared.security.UsuarioActual;
 import gt.pccoca.backend.shared.time.HoraGuatemala;
 import gt.pccoca.backend.ventas.entity.Comprobante;
 import gt.pccoca.backend.ventas.entity.LineaComprobante;
+import gt.pccoca.backend.ventas.entity.LineaConProducto;
 import gt.pccoca.backend.ventas.repository.ComprobanteRepository;
 import gt.pccoca.backend.ventas.service.ReglasVenta;
 import java.math.BigDecimal;
@@ -231,9 +232,9 @@ public class DevolucionService {
 		// Primero entra lo devuelto (así el mismo producto en buen estado se puede llevar otra vez).
 		for (Devuelta x : devueltas) {
 			Producto p = x.producto();
-			d.agregar(new LineaDevolucion(LineaDevolucion.DEVUELTO, p.getId(), p.getCodigo(), p.getNombre(),
+			d.agregar(LineaDevolucion.devuelta(new LineaConProducto.Copia(p.getId(), p.getCodigo(), p.getNombre(),
 					x.presentacion(), x.presentacion() == Presentacion.PAQUETE ? p.nombreDelPaquete() : null, null,
-					x.cantidad(), x.precio(), x.subtotal(), x.estado(), x.nota()));
+					x.cantidad(), x.precio(), x.subtotal()), x.estado(), x.nota()));
 			if (x.estado() == EstadoDevuelto.BUEN_ESTADO) {
 				stock.meter(p, x.presentacion(), x.cantidad(), TipoMovimiento.DEVOLUCION, detalle, costoActual(p,
 						x.presentacion()), yo);
@@ -247,9 +248,8 @@ public class DevolucionService {
 			} catch (BusinessException e) {
 				throw new BusinessException(e.getStatus(), e.getCode(), p.getNombre() + ": " + e.getMessage());
 			}
-			LineaDevolucion linea = new LineaDevolucion(LineaDevolucion.LLEVO, p.getId(), p.getCodigo(), p.getNombre(),
-					x.presentacion(), ReglasVenta.nombrePaquete(p, x.presentacion()),
-					ReglasVenta.nombreUnidad(p, x.presentacion()), x.cantidad(), x.precio(), x.subtotal(), null, null);
+			LineaDevolucion linea = LineaDevolucion.llevada(
+					ReglasVenta.copia(p, x.presentacion(), x.cantidad(), x.precio(), x.subtotal()));
 			linea.setCostoUnitario(costo);
 			d.agregar(linea);
 		}

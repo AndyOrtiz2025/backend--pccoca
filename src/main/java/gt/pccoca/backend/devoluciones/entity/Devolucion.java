@@ -1,6 +1,6 @@
 package gt.pccoca.backend.devoluciones.entity;
 
-import gt.pccoca.backend.shared.persistence.BaseEntity;
+import gt.pccoca.backend.ventas.entity.DocumentoDeMostrador;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -20,22 +20,7 @@ import java.util.UUID;
  */
 @Entity
 @Table(name = "devolucion")
-public class Devolucion extends BaseEntity {
-
-	@Column(nullable = false, updatable = false, length = 12)
-	private String numero;
-
-	@Column(nullable = false, updatable = false)
-	private Instant fecha;
-
-	@Column(name = "usuario_id", nullable = false, updatable = false)
-	private UUID usuarioId;
-
-	@Column(nullable = false, updatable = false, length = 20)
-	private String usuario;
-
-	@Column(nullable = false, updatable = false, length = 60)
-	private String atendio;
+public class Devolucion extends DocumentoDeMostrador {
 
 	@Column(name = "comprobante_id", updatable = false)
 	private UUID comprobanteId;
@@ -76,11 +61,7 @@ public class Devolucion extends BaseEntity {
 	}
 
 	public Devolucion(String numero, Instant fecha, UUID usuarioId, String usuario, String atendio) {
-		this.numero = numero;
-		this.fecha = fecha;
-		this.usuarioId = usuarioId;
-		this.usuario = usuario;
-		this.atendio = atendio;
+		super(numero, fecha, usuarioId, usuario, atendio);
 	}
 
 	public void deLaBoleta(UUID comprobanteId, String numeroCompra, int vez) {
@@ -111,22 +92,6 @@ public class Devolucion extends BaseEntity {
 
 	public List<LineaDevolucion> llevo() {
 		return lineas.stream().filter(l -> !l.esDevuelto()).toList();
-	}
-
-	public String getNumero() {
-		return numero;
-	}
-
-	public Instant getFecha() {
-		return fecha;
-	}
-
-	public String getUsuario() {
-		return usuario;
-	}
-
-	public String getAtendio() {
-		return atendio;
 	}
 
 	public UUID getComprobanteId() {
