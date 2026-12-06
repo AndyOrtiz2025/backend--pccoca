@@ -1,6 +1,7 @@
 package gt.pccoca.backend.devoluciones.repository;
 
 import gt.pccoca.backend.devoluciones.entity.Devolucion;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -14,4 +15,6 @@ public interface DevolucionRepository extends JpaRepository<Devolucion, UUID> {
 
 	@EntityGraph(attributePaths = "lineas")
 	List<Devolucion> findAllByOrderByFechaDesc();
+
+	List<Devolucion> findByFechaGreaterThanEqualOrderByFechaDesc(Instant desde);
 }

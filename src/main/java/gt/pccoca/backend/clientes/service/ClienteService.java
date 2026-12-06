@@ -31,6 +31,7 @@ import gt.pccoca.backend.shared.security.UsuarioActual;
 import gt.pccoca.backend.shared.time.HoraGuatemala;
 import java.text.Collator;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -132,7 +133,7 @@ public class ClienteService {
 
 	@Transactional
 	public void agregarDato(UUID id, DatoRequest d) {
-		DatoRequest limpio = revisarDato(d);
+		DatoRequest limpio = revisarDato(d, hora.hoy());
 		ClienteFrecuente c = editable(id);
 		if (datos.countByClienteId(id) >= ReglasCliente.MAX_DATOS) {
 			throw ReglasCliente.limite(ReglasCliente.MAX_DATOS, "datos");
@@ -143,7 +144,7 @@ public class ClienteService {
 
 	@Transactional
 	public void editarDato(UUID id, UUID datoId, DatoRequest d) {
-		DatoRequest limpio = revisarDato(d);
+		DatoRequest limpio = revisarDato(d, hora.hoy());
 		ClienteFrecuente c = editable(id);
 		DatoCliente dato = datos.findByIdAndClienteId(datoId, id)
 				.orElseThrow(() -> BusinessException.notFound("Ese dato ya no existe"));
@@ -294,12 +295,12 @@ public class ClienteService {
 				});
 	}
 
-	private static DatoRequest revisarDato(DatoRequest d) {
+	private static DatoRequest revisarDato(DatoRequest d, LocalDate hoy) {
 		if (d == null) {
 			throw invalido("Escribe qué dato es");
 		}
 		String nombre = ReglasCliente.texto(d.nombre(), ReglasCliente.MAX_NOMBRE_DATO, "Escribe qué dato es");
-		return new DatoRequest(nombre, ReglasCliente.valorDato(nombre, d.valor()));
+		return new DatoRequest(nombre, ReglasCliente.valorDato(nombre, d.valor(), hoy));
 	}
 
 	private static String servicio(ContrasenaRequest d) {

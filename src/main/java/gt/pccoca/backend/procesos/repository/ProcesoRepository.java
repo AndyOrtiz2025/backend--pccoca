@@ -16,6 +16,10 @@ public interface ProcesoRepository extends JpaRepository<Proceso, UUID> {
 
 	List<Proceso> findByTipoAndEstado(String tipo, String estado);
 
+	List<Proceso> findByEstadoOrderByFechaIngresoAsc(String estado);
+
+	List<Proceso> findByTipoAndEstadoNot(String tipo, String estado);
+
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select p from Proceso p where p.id = :id")
 	Optional<Proceso> findConBloqueo(@Param("id") UUID id);

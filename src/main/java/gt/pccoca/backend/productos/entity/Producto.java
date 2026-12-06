@@ -123,6 +123,16 @@ public class Producto extends BaseEntity {
 	@Column(name = "programado_por", length = 60)
 	private String programadoPor;
 
+	/** Último precio programado que entró solo (para avisar a Paola u Oscar). */
+	@Column(name = "precio_aplicado_fecha")
+	private Instant precioAplicadoFecha;
+
+	@Column(name = "precio_aplicado", precision = 12, scale = 2)
+	private BigDecimal precioAplicado;
+
+	@Column(name = "precio_aplicado_paquete", precision = 12, scale = 2)
+	private BigDecimal precioAplicadoPaquete;
+
 	/** Unidades de compras anteriores a otro costo, las más viejas primero. */
 	@ElementCollection
 	@CollectionTable(name = "lote", joinColumns = @JoinColumn(name = "producto_id"))
@@ -185,6 +195,25 @@ public class Producto extends BaseEntity {
 
 	public boolean tienePrecioProgramado() {
 		return programadoFecha != null;
+	}
+
+	/** Entró el precio programado: queda anotado para el aviso. */
+	public void registrarPrecioAplicado(BigDecimal precioUnidad, BigDecimal precioCaja, Instant fecha) {
+		this.precioAplicado = precioUnidad;
+		this.precioAplicadoPaquete = precioCaja;
+		this.precioAplicadoFecha = fecha;
+	}
+
+	public Instant getPrecioAplicadoFecha() {
+		return precioAplicadoFecha;
+	}
+
+	public BigDecimal getPrecioAplicado() {
+		return precioAplicado;
+	}
+
+	public BigDecimal getPrecioAplicadoPaquete() {
+		return precioAplicadoPaquete;
 	}
 
 	public void quitarPrecioProgramado() {

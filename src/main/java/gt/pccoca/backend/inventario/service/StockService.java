@@ -214,12 +214,15 @@ public class StockService {
 		if (!p.tienePrecioProgramado() || p.unidadesAnteriores() > 0) {
 			return false;
 		}
-		if (p.getProgramadoPrecio() != null) {
-			p.setPrecio(p.getProgramadoPrecio());
+		BigDecimal unidad = p.getProgramadoPrecio();
+		BigDecimal caja = p.esFraccionable() ? p.getProgramadoPrecioPaquete() : null;
+		if (unidad != null) {
+			p.setPrecio(unidad);
 		}
-		if (p.getProgramadoPrecioPaquete() != null && p.esFraccionable()) {
-			p.setPrecioPaquete(p.getProgramadoPrecioPaquete());
+		if (caja != null) {
+			p.setPrecioPaquete(caja);
 		}
+		p.registrarPrecioAplicado(unidad, caja, Instant.now());
 		p.quitarPrecioProgramado();
 		return true;
 	}

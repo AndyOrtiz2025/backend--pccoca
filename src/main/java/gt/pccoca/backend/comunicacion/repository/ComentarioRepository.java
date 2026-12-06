@@ -18,6 +18,14 @@ public interface ComentarioRepository extends JpaRepository<Comentario, UUID> {
 
 	Optional<Comentario> findByIdAndPara(UUID id, String para);
 
+	List<Comentario> findByDeUsuarioIdAndEntendidoGreaterThanEqual(UUID deUsuarioId, Instant desde);
+
+	List<Comentario> findByParaAndFechaGreaterThanEqual(String para, Instant desde);
+
+	long countByParaAndEntendidoIsNull(String para);
+
+	long countByParaAndVistoIsNull(String para);
+
 	@Modifying
 	@Query("update Comentario c set c.visto = :ahora where c.para = :para and c.visto is null")
 	int marcarVistos(String para, Instant ahora);
