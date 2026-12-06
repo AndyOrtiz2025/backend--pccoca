@@ -83,6 +83,10 @@ pccoca:
   app-origin: ${APP_ORIGIN:http://localhost:3000}
   correo:
     remitente: ${MAIL_FROM:PC Coca <no-responder@pccoca.local>}
+  # Llave AES-256 (32 bytes en Base64) para la tarjeta SAT y los datos que dicta el cliente.
+  # Sin ella el backend no arranca.
+  cifrado:
+    clave: ${DATA_ENCRYPTION_KEY:}
   # Fotos y archivos subidos. En producción: /app/data/media (volumen de Docker "media").
   media:
     ruta: ${MEDIA_STORAGE_PATH:./data/media}
