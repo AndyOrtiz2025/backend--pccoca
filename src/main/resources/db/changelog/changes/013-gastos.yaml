@@ -9,7 +9,7 @@ databaseChangeLog:
             sql: >
               CREATE TABLE gasto_mes (
                 dueno VARCHAR(6) NOT NULL,
-                mes CHAR(7) NOT NULL,
+                mes VARCHAR(7) NOT NULL,
                 created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
                 CONSTRAINT pk_gasto_mes PRIMARY KEY (dueno, mes),
                 CONSTRAINT ck_gasto_mes_dueno CHECK (dueno IN ('paola', 'oscar')),
@@ -18,7 +18,7 @@ databaseChangeLog:
               CREATE TABLE gasto (
                 id UUID NOT NULL DEFAULT gen_random_uuid(),
                 dueno VARCHAR(6) NOT NULL,
-                mes CHAR(7) NOT NULL,
+                mes VARCHAR(7) NOT NULL,
                 nombre VARCHAR(60) NOT NULL,
                 monto NUMERIC(12, 2) NOT NULL,
                 fijo BOOLEAN NOT NULL DEFAULT FALSE,
