@@ -181,7 +181,7 @@ public class PanelService {
 						.filter(p -> p.estado() == EstadoPedido.PENDIENTE || p.estado() == EstadoPedido.PARCIAL).count(),
 				(int) enProceso.stream().filter(p -> !Proceso.LISTO.equals(p.getEstado())
 						&& p.getFechaIngreso().isBefore(ahora.minus(ATRASADO))).count(),
-				rol == Rol.PAOLA ? porCobrar() : null);
+				rol == Rol.PAOLA ? porCobrar() : null, topDelMes(hoy, porId, esMio));
 	}
 
 	// ─── Ayudas ───
@@ -294,6 +294,28 @@ public class PanelService {
 				movimientosDe(TipoMovimiento.CONSUMO_INTERNO, desde, hasta, suyos, porId),
 				movimientosDe(TipoMovimiento.MERMA, desde, hasta, suyos, porId),
 				(int) entradas.countByTipoAndFechaGreaterThanEqualAndFechaLessThan(tipoDe(rol), desde, hasta));
+	}
+
+	/** Los 10 productos (suyos) más vendidos del mes, por unidades. */
+	private List<Panel.TopProducto> topDelMes(LocalDate hoy, Map<UUID, Producto> porId, Predicate<UUID> esMio) {
+		Map<UUID, Panel.TopProducto> top = new LinkedHashMap<>();
+		for (Comprobante v : comprobantes.entre(HoraGuatemala.inicioDelDia(hoy.withDayOfMonth(1)),
+				HoraGuatemala.inicioDelDia(hoy.plusDays(1)))) {
+			for (LineaComprobante l : v.getLineas()) {
+				if (!esMio.test(l.getProductoId())) {
+					continue;
+				}
+				Producto p = porId.get(l.getProductoId());
+				int u = l.getPresentacion() == Presentacion.PAQUETE && p.esFraccionable()
+						? l.getCantidad() * p.getUnidadesPorPaquete()
+						: l.getCantidad();
+				Panel.TopProducto antes = top.getOrDefault(p.getId(), new Panel.TopProducto(p.getNombre(), 0, BigDecimal.ZERO));
+				top.put(p.getId(), new Panel.TopProducto(p.getNombre(), antes.cantidad() + u,
+						Dinero.redondear(antes.total().add(cobrado(l)))));
+			}
+		}
+		return top.values().stream().sorted(Comparator.comparingInt(Panel.TopProducto::cantidad).reversed()
+				.thenComparing(Panel.TopProducto::total, Comparator.reverseOrder())).limit(10).toList();
 	}
 
 	private List<Panel.Movimiento> movimientosDe(TipoMovimiento tipo, Instant desde, Instant hasta, List<UUID> suyos,

@@ -1,10 +1,12 @@
 package gt.pccoca.backend.reportes.controller;
 
+import gt.pccoca.backend.reportes.dto.AdelantoRequest;
 import gt.pccoca.backend.reportes.dto.GastoRequest;
 import gt.pccoca.backend.reportes.dto.Reporte;
 import gt.pccoca.backend.reportes.service.GastoService;
 import gt.pccoca.backend.reportes.service.ReporteService;
 import gt.pccoca.backend.shared.security.UsuarioActual;
+import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -49,6 +51,20 @@ public class ReporteController {
 	public ResponseEntity<Void> editar(@AuthenticationPrincipal UsuarioActual yo, @PathVariable String id,
 			@RequestBody GastoRequest datos) {
 		gastos.editar(yo, id, datos);
+		return ResponseEntity.noContent().build();
+	}
+
+	@PostMapping("/gastos/{id}/adelantos")
+	public ResponseEntity<Void> adelanto(@AuthenticationPrincipal UsuarioActual yo, @PathVariable String id,
+			@RequestBody AdelantoRequest datos) {
+		gastos.agregarAdelanto(yo, id, datos);
+		return ResponseEntity.noContent().build();
+	}
+
+	@DeleteMapping("/gastos/{id}/adelantos/{adelantoId}")
+	public ResponseEntity<Void> quitarAdelanto(@AuthenticationPrincipal UsuarioActual yo, @PathVariable String id,
+			@PathVariable UUID adelantoId, @RequestParam String mes) {
+		gastos.quitarAdelanto(yo, id, adelantoId, mes);
 		return ResponseEntity.noContent().build();
 	}
 

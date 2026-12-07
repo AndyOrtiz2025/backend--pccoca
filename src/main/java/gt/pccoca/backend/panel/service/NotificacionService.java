@@ -28,6 +28,8 @@ import gt.pccoca.backend.shared.time.HoraGuatemala;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -222,6 +224,9 @@ public class NotificacionService {
 		lista.addAll(cajas(rol, mias, stock, porId));
 		lista.addAll(precios(mias, todos, desde));
 		lista.addAll(recordatorios(rol, ahora));
+		if (rol == Rol.PAOLA) {
+			lista.addAll(cuadreMensual(ahora));
+		}
 		return lista;
 	}
 
@@ -380,6 +385,24 @@ public class NotificacionService {
 							p.getPrecioAplicadoFecha(), rutaProductos(p.getCategoria()));
 				})
 				.toList();
+	}
+
+	/** Un día antes de fin de mes y el último día: le toca el cuadre mensual a Paola. */
+	static List<Aviso> cuadreMensual(Instant ahora) {
+		LocalDate hoy = HoraGuatemala.diaDe(ahora);
+		LocalDate ultimo = YearMonth.from(hoy).atEndOfMonth();
+		String mes = YearMonth.from(hoy).toString();
+		Instant fecha = HoraGuatemala.inicioDelDia(hoy);
+		if (hoy.equals(ultimo.minusDays(1))) {
+			return List.of(new Aviso("cuadre-" + mes + "-manana", "recordatorio", "Mañana toca el cuadre mensual",
+					"Mañana es el último día del mes: revisa que los cuadres de caja estén al día", fecha,
+					"/paola/caja/mes"));
+		}
+		if (hoy.equals(ultimo)) {
+			return List.of(new Aviso("cuadre-" + mes + "-hoy", "recordatorio", "Hoy toca el cuadre mensual",
+					"Último día del mes: haz el cuadre de hoy y revisa el resumen del mes", fecha, "/paola/caja/mes"));
+		}
+		return List.of();
 	}
 
 	/** Mientras no lo marque, cada {@code insistirHoras} sale un aviso nuevo sin leer. */

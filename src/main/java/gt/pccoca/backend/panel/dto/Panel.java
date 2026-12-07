@@ -71,10 +71,14 @@ public final class Panel {
 	 * por recibir, trabajos atrasados (más de 7 días sin estar listos) y, solo para Paola, lo que deben
 	 * los clientes en Pendientes.
 	 */
+	/** Uno de los 10 más vendidos del mes (unidades y lo cobrado). */
+	public record TopProducto(String nombre, int cantidad, BigDecimal total) {
+	}
+
 	@JsonInclude(JsonInclude.Include.NON_NULL)
 	public record Dashboard(String dueno, Dia hoy, Dia ayer, EnProceso enProceso, int entradasSinLeer,
 			int comentariosPorAtender, List<StockBajo> stockBajo, List<ProveedorHoy> proveedoresHoy,
 			int reclamosPendientes, Devoluciones devolucionesHoy, List<RecordatorioHoy> recordatorios,
-			ResumenDia resumen, int pedidosPorRecibir, int atrasados, PorCobrar porCobrar) {
+			ResumenDia resumen, int pedidosPorRecibir, int atrasados, PorCobrar porCobrar, List<TopProducto> topMes) {
 	}
 }

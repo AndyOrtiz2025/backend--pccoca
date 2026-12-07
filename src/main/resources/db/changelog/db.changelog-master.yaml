@@ -26,3 +26,5 @@ databaseChangeLog:
       file: db/changelog/changes/012-notificaciones.yaml
   - include:
       file: db/changelog/changes/013-gastos.yaml
+  - include:
+      file: db/changelog/changes/014-caja.yaml

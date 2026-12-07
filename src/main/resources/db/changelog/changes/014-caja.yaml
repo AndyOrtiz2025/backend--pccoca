@@ -1,0 +1,58 @@
+# Cuadre de caja del día (lo hace Paola), movimientos externos (impresiones, copias… que no se
+# registran en el momento) y adelantos de los gastos del mes.
+databaseChangeLog:
+  - changeSet:
+      id: 014-01-caja
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              CREATE TABLE movimiento_externo (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                dia DATE NOT NULL,
+                concepto VARCHAR(80) NOT NULL,
+                monto NUMERIC(12, 2) NOT NULL,
+                registrado_por VARCHAR(60) NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_movimiento_externo PRIMARY KEY (id),
+                CONSTRAINT ck_movimiento_externo_monto CHECK (monto > 0 AND monto <= 1000000)
+              );
+              CREATE INDEX idx_movimiento_externo_dia ON movimiento_externo (dia);
+              CREATE TABLE cuadre_caja (
+                dia DATE NOT NULL,
+                fondo NUMERIC(12, 2) NOT NULL,
+                contado NUMERIC(12, 2) NOT NULL,
+                transferencias NUMERIC(12, 2) NOT NULL DEFAULT 0,
+                sistema NUMERIC(12, 2) NOT NULL,
+                externos NUMERIC(12, 2) NOT NULL,
+                salidas NUMERIC(12, 2) NOT NULL DEFAULT 0,
+                diferencia NUMERIC(12, 2) NOT NULL,
+                nota VARCHAR(300),
+                cuadrado_por VARCHAR(60) NOT NULL,
+                fecha TIMESTAMPTZ NOT NULL,
+                CONSTRAINT pk_cuadre_caja PRIMARY KEY (dia),
+                CONSTRAINT ck_cuadre_caja_montos CHECK (fondo >= 0 AND contado >= 0 AND transferencias >= 0)
+              );
+
+  - changeSet:
+      id: 014-02-gasto-adelanto
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              CREATE TABLE gasto_adelanto (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                gasto_id UUID NOT NULL,
+                dia DATE NOT NULL,
+                monto NUMERIC(12, 2) NOT NULL,
+                de_caja BOOLEAN NOT NULL DEFAULT FALSE,
+                registrado_por VARCHAR(60) NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_gasto_adelanto PRIMARY KEY (id),
+                CONSTRAINT fk_gasto_adelanto_gasto FOREIGN KEY (gasto_id) REFERENCES gasto (id) ON DELETE CASCADE,
+                CONSTRAINT ck_gasto_adelanto_monto CHECK (monto > 0)
+              );
+              CREATE INDEX idx_gasto_adelanto_gasto ON gasto_adelanto (gasto_id);
+              CREATE INDEX idx_gasto_adelanto_dia ON gasto_adelanto (dia) WHERE de_caja;

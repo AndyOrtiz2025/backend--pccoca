@@ -1,0 +1,61 @@
+package gt.pccoca.backend.caja.dto;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+/** Lo que muestra el cuadre de caja (como src/types/caja.ts del front). */
+public final class Caja {
+
+	private Caja() {
+	}
+
+	/** Lo que el sistema registró ese día, separado por de dónde vino. */
+	public record Sistema(BigDecimal ventasPaola, BigDecimal ventasOscar, BigDecimal tramites, BigDecimal servicios,
+			BigDecimal abonos, BigDecimal devoluciones, BigDecimal total) {
+	}
+
+	/** Cuánto movió cada empleado (ventas, trámites o servicios cobrados, abonos y diferencias). */
+	public record Empleado(String nombre, BigDecimal ventas, BigDecimal tramites, BigDecimal abonos,
+			BigDecimal devoluciones, BigDecimal total) {
+	}
+
+	/** Dinero que entró y no se registró en el momento (impresiones, copias…): es del negocio. */
+	public record Externo(UUID id, String concepto, BigDecimal monto, String registradoPor) {
+	}
+
+	/** Dinero que salió de la caja para adelantos de gastos. */
+	public record Salida(String concepto, BigDecimal monto, String registradoPor) {
+	}
+
+	@JsonInclude(JsonInclude.Include.NON_NULL)
+	public record Cuadre(BigDecimal fondo, BigDecimal contado, BigDecimal transferencias, BigDecimal esperado,
+			BigDecimal diferencia, String nota, String por, Instant fecha) {
+	}
+
+	/**
+	 * El día: {@code esperado} = fondo + sistema + externos − salidas − transferencias. Si ya se cuadró,
+	 * {@code cuadre} trae lo que se contó y la diferencia (positiva: sobró; negativa: faltó).
+	 */
+	@JsonInclude(JsonInclude.Include.NON_NULL)
+	public record Dia(String dia, Sistema sistema, List<Empleado> porEmpleado, List<Externo> externos,
+			BigDecimal totalExternos, List<Salida> salidas, BigDecimal totalSalidas, BigDecimal fondoSugerido,
+			Cuadre cuadre) {
+	}
+
+	@JsonInclude(JsonInclude.Include.NON_NULL)
+	public record ResumenDia(String dia, BigDecimal sistema, BigDecimal externos, BigDecimal salidas,
+			BigDecimal contado, BigDecimal diferencia, boolean cuadrado) {
+	}
+
+	/** Totales del mes por dónde vino el dinero. */
+	public record Totales(BigDecimal ventasPaola, BigDecimal ventasOscar, BigDecimal tramites, BigDecimal servicios,
+			BigDecimal abonos, BigDecimal devoluciones, BigDecimal externos, BigDecimal salidas, BigDecimal total) {
+	}
+
+	public record Mes(String mes, List<ResumenDia> dias, Totales totales, BigDecimal sobrantes, BigDecimal faltantes,
+			int diasSinCuadre, List<Empleado> porEmpleado) {
+	}
+}

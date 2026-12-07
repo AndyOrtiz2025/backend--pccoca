@@ -21,6 +21,8 @@ public interface ProcesoRepository extends JpaRepository<Proceso, UUID> {
 
 	List<Proceso> findByTipoAndEstadoNot(String tipo, String estado);
 
+	List<Proceso> findByEntregaFechaGreaterThanEqualAndEntregaFechaLessThan(Instant desde, Instant hasta);
+
 	List<Proceso> findByTipoAndEntregaFechaGreaterThanEqualAndEntregaFechaLessThan(String tipo, Instant desde,
 			Instant hasta);
 

@@ -1,5 +1,6 @@
 package gt.pccoca.backend.reportes.service;
 
+import gt.pccoca.backend.caja.service.CajaService;
 import gt.pccoca.backend.compras.entity.Compra;
 import gt.pccoca.backend.compras.entity.EstadoReclamo;
 import gt.pccoca.backend.compras.entity.LineaCompra;
@@ -80,11 +81,12 @@ public class ReporteService {
 	private final CompraRepository compras;
 	private final ProveedorRepository proveedores;
 	private final GastoService gastos;
+	private final CajaService caja;
 
 	public ReporteService(ProductoRepository productos, ComprobanteRepository comprobantes,
 			DevolucionRepository devoluciones, CargoRepository cargos, PagoCuentaRepository pagos,
 			MovimientoInventarioRepository movimientos, ProcesoRepository procesos, ReclamoRepository reclamos,
-			CompraRepository compras, ProveedorRepository proveedores, GastoService gastos) {
+			CompraRepository compras, ProveedorRepository proveedores, GastoService gastos, CajaService caja) {
 		this.productos = productos;
 		this.comprobantes = comprobantes;
 		this.devoluciones = devoluciones;
@@ -96,6 +98,7 @@ public class ReporteService {
 		this.compras = compras;
 		this.proveedores = proveedores;
 		this.gastos = gastos;
+		this.caja = caja;
 	}
 
 	/** El reporte del mes con la comparación contra el mes anterior. */
@@ -110,7 +113,8 @@ public class ReporteService {
 				actual.ingresos(), actual.costoVendido(), actual.gananciaProductos(), actual.lineasSinCosto(),
 				actual.gastos(), actual.gananciaNeta(), new Reporte.Anterior(previo.ingresos(), previo.gananciaNeta()),
 				actual.top(), actual.sinMovimiento(), actual.mermas(), actual.descuentos(), actual.devoluciones(),
-				actual.reclamos(), actual.compras(), actual.porEmpleado(), actual.dias());
+				actual.reclamos(), actual.compras(), actual.porEmpleado(), actual.dias(), actual.cobradoPendientes(),
+				actual.externos());
 	}
 
 	// ─── Lo que no cambia entre el mes y el anterior ───
@@ -216,7 +220,8 @@ public class ReporteService {
 
 		Ventas ventas = ventas(ctx, cuenta, desde, hasta);
 		Reporte.Devoluciones dev = devoluciones(ctx, cuenta, desde, hasta);
-		BigDecimal cobradoLibre = cobros(ctx, cuenta, desde, hasta);
+		Cobrado cobrado = cobros(ctx, cuenta, desde, hasta);
+		BigDecimal cobradoLibre = cobrado.libre();
 
 		List<Reporte.Linea> lineas = new ArrayList<>();
 		for (Categoria c : ctx.mias) {
@@ -244,6 +249,8 @@ public class ReporteService {
 							return c == null ? BigDecimal.ZERO : c.multiply(BigDecimal.valueOf(Math.abs(m.getCantidad())));
 						}).toList());
 		BigDecimal totalGastos = suma(List.of(suma(items.stream().map(Reporte.GastoItem::monto).toList()), insumos));
+		BigDecimal adelantado = suma(items.stream().map(Reporte.GastoItem::adelantado).toList());
+		BigDecimal pendiente = suma(items.stream().map(Reporte.GastoItem::pendiente).toList());
 
 		BigDecimal costoVendido = Dinero.redondear(cuenta.costoVendido);
 		BigDecimal ingresos = Dinero.redondear(ventasProductos.add(servicios.monto()));
@@ -252,7 +259,7 @@ public class ReporteService {
 
 		Collator orden = Collator.getInstance(Locale.of("es"));
 		return new Reporte(ctx.dueno, mes.toString(), lineas, ventasProductos, servicios, ingresos, costoVendido,
-				gananciaProductos, cuenta.lineasSinCosto, new Reporte.Gastos(items, insumos, totalGastos), gananciaNeta,
+				gananciaProductos, cuenta.lineasSinCosto, new Reporte.Gastos(items, insumos, totalGastos, adelantado, pendiente), gananciaNeta,
 				new Reporte.Anterior(BigDecimal.ZERO, BigDecimal.ZERO),
 				cuenta.top.values().stream().sorted(Comparator.comparingInt(Reporte.Top::cantidad).reversed()
 						.thenComparing(Reporte.Top::monto, Comparator.reverseOrder())).limit(TOP).toList(),
@@ -260,7 +267,8 @@ public class ReporteService {
 						.sorted((a, b) -> orden.compare(a.getNombre(), b.getNombre()))
 						.map(p -> new Reporte.SinMovimiento(p.getId(), p.getCodigo(), p.getNombre())).toList(),
 				mermas(ctx, desde, hasta, suyos), ventas.descuentos(), dev, reclamos(ctx.dueno, desde, hasta),
-				compras(ctx, desde, hasta), ventas.porEmpleado(), ventas.dias());
+				compras(ctx, desde, hasta), ventas.porEmpleado(), ventas.dias(), cobrado.total(),
+				ctx.paola() ? new Reporte.Externos(caja.externosDelMes(mes)) : null);
 	}
 
 	// ─── 1. Ventas de mostrador (lo cobrado de verdad: si hubo vale, ya sin su parte) ───
@@ -375,11 +383,15 @@ public class ReporteService {
 
 	// ─── 3. Pendientes: cuentan cuando se pagan (lo que se cobró este mes) ───
 
-	/** Devuelve lo cobrado de cargos que no son de inventario (impresiones…), que es de Paola. */
-	private BigDecimal cobros(Contexto ctx, Cuenta cuenta, Instant desde, Instant hasta) {
+	/** Lo cobrado de Pendientes que le toca, y de eso lo de cargos sin producto (impresiones…), que es de Paola. */
+	private record Cobrado(BigDecimal total, BigDecimal libre) {
+	}
+
+	private Cobrado cobros(Contexto ctx, Cuenta cuenta, Instant desde, Instant hasta) {
 		List<Cargo> todos = cargos.findAll();
 		Map<UUID, Cargo> porId = todos.stream().collect(Collectors.toMap(Cargo::getId, Function.identity()));
 		BigDecimal libre = BigDecimal.ZERO;
+		BigDecimal total = BigDecimal.ZERO;
 		for (CobrosDeCargos.Cobro cobro : CobrosDeCargos.calcular(todos, pagos.findAll())) {
 			if (cobro.fecha().isBefore(desde) || !cobro.fecha().isBefore(hasta)) {
 				continue;
@@ -395,6 +407,7 @@ public class ReporteService {
 			if (!ctx.mio(p)) {
 				continue;
 			}
+			total = total.add(cobro.monto());
 			cuenta.linea(p.getCategoria(), cobro.monto());
 			BigDecimal costo = c.getCostoUnitario() != null ? c.getCostoUnitario() : p.getCosto();
 			if (costo == null) {
@@ -415,7 +428,7 @@ public class ReporteService {
 				cuenta.conMovimiento.add(p.getId());
 			}
 		}
-		return Dinero.redondear(libre);
+		return new Cobrado(Dinero.redondear(total.add(libre)), Dinero.redondear(libre));
 	}
 
 	// ─── Mermas (a precio de venta, sección 15.4), reclamos y compras ───
