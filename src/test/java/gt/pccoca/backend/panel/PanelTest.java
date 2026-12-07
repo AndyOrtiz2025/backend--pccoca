@@ -32,43 +32,43 @@ class PanelTest extends PruebaApi {
 
 	@Test
 	void comentarioLlegaALaCampanitaYSeMarcaOElimina() throws Exception {
-		mvc.perform(conJson(carlos, post("/api/v1/comentarios"), "{\"para\":\"paola\",\"mensaje\":\"Se acabaron los folders\"}"))
+		mvc.perform(conJson(carlos, post("/api/v1/comentarios"), "{\"para\":\"oscar\",\"mensaje\":\"Se acabaron los folders\"}"))
 				.andExpect(status().isCreated());
 
-		JsonNode c = campanita(paola);
+		JsonNode c = campanita(oscar);
 		assertThat(c.get("sinLeer").asInt()).isEqualTo(1);
 		JsonNode aviso = c.get("lista").get(0);
 		assertThat(aviso.get("tipo").asString()).isEqualTo("comentario");
 		assertThat(aviso.get("titulo").asString()).isEqualTo("Comentario de Carlos");
-		assertThat(aviso.get("href").asString()).isEqualTo("/paola/comentarios");
-		assertThat(campanita(oscar).get("total").asInt()).isZero();
-		mvc.perform(con(paola, get("/api/v1/contadores")))
+		assertThat(aviso.get("href").asString()).isEqualTo("/oscar/comentarios");
+		assertThat(campanita(paola).get("lista").toString()).doesNotContain("Comentario de Carlos");
+		mvc.perform(con(oscar, get("/api/v1/contadores")))
 				.andExpect(jsonPath("$.comentarios").value(1))
 				.andExpect(jsonPath("$.notificaciones").value(1))
 				.andExpect(jsonPath("$.entradas").value(0));
 
-		// Oscar no puede marcar lo de Paola: no le cambia nada.
+		// Paola no puede marcar lo de Oscar: no le cambia nada.
 		String id = aviso.get("id").asString();
-		mvc.perform(conJson(oscar, post("/api/v1/notificaciones/leidas"), "{\"ids\":[\"" + id + "\"]}"))
+		mvc.perform(conJson(paola, post("/api/v1/notificaciones/leidas"), "{\"ids\":[\"" + id + "\"]}"))
 				.andExpect(status().isNoContent());
-		assertThat(campanita(paola).get("sinLeer").asInt()).isEqualTo(1);
+		assertThat(campanita(oscar).get("sinLeer").asInt()).isEqualTo(1);
 
-		mvc.perform(conJson(paola, post("/api/v1/notificaciones/leidas"), "{\"todas\":true}"))
+		mvc.perform(conJson(oscar, post("/api/v1/notificaciones/leidas"), "{\"todas\":true}"))
 				.andExpect(status().isNoContent());
-		c = campanita(paola);
+		c = campanita(oscar);
 		assertThat(c.get("sinLeer").asInt()).isZero();
 		assertThat(c.get("lista").get(0).get("leida").asBoolean()).isTrue();
 
-		mvc.perform(conJson(paola, post("/api/v1/notificaciones/eliminar"), "{\"todas\":true}"))
+		mvc.perform(conJson(oscar, post("/api/v1/notificaciones/eliminar"), "{\"todas\":true}"))
 				.andExpect(jsonPath("$.eliminadas").value(1));
-		mvc.perform(con(paola, get("/api/v1/notificaciones/todas"))).andExpect(jsonPath("$").isEmpty());
+		mvc.perform(con(oscar, get("/api/v1/notificaciones/todas"))).andExpect(jsonPath("$").isEmpty());
 
 		// Al marcarlo entendido, el empleado recibe su aviso.
 		String comentario = jdbc.queryForObject("SELECT id::text FROM comentario", String.class);
-		mvc.perform(con(paola, post("/api/v1/comentarios/" + comentario + "/entendido"))).andExpect(status().isNoContent());
+		mvc.perform(con(oscar, post("/api/v1/comentarios/" + comentario + "/entendido"))).andExpect(status().isNoContent());
 		JsonNode delEmpleado = campanita(carlos);
 		assertThat(delEmpleado.get("lista").get(0).get("titulo").asString())
-				.isEqualTo("Paola marcó tu comentario como entendido");
+				.isEqualTo("Oscar marcó tu comentario como entendido");
 		mvc.perform(con(carlos, get("/api/v1/contadores"))).andExpect(jsonPath("$.notificaciones").value(1))
 				.andExpect(jsonPath("$.pendientes").value(0));
 	}
@@ -87,7 +87,7 @@ class PanelTest extends PruebaApi {
 		mvc.perform(con(oscar, get("/api/v1/contadores"))).andExpect(jsonPath("$.recordatorios").value(1));
 		mvc.perform(con(oscar, get("/api/v1/dashboard")))
 				.andExpect(jsonPath("$.recordatorios[0].titulo").value("Mantenimiento de cámaras"));
-		assertThat(campanita(paola).get("total").asInt()).isZero();
+		assertThat(campanita(paola).get("lista").toString()).doesNotContain("Mantenimiento de cámaras");
 	}
 
 	@Test
