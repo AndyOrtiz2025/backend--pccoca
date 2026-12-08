@@ -14,7 +14,7 @@ public record Reporte(String dueno, String mes, List<Linea> lineas, BigDecimal v
 		BigDecimal ingresos, BigDecimal costoVendido, BigDecimal gananciaProductos, int lineasSinCosto, Gastos gastos,
 		BigDecimal gananciaNeta, Anterior anterior, List<Top> top, List<SinMovimiento> sinMovimiento, Mermas mermas,
 		Descuentos descuentos, Devoluciones devoluciones, Reclamos reclamos, Compras compras,
-		List<VentaEmpleado> porEmpleado, Dias dias) {
+		List<VentaEmpleado> porEmpleado, Dias dias, BigDecimal cobradoPendientes, Externos externos) {
 
 	public record Linea(String linea, BigDecimal monto) {
 	}
@@ -22,10 +22,25 @@ public record Reporte(String dueno, String mes, List<Linea> lineas, BigDecimal v
 	public record Servicios(String etiqueta, BigDecimal monto, int cantidad) {
 	}
 
-	public record GastoItem(String id, String nombre, BigDecimal monto, boolean fijo) {
+	/** Lo que sobró en los cuadres del mes (impresiones, copias, internet…): es del negocio, no suma a la ganancia. */
+	public record Externos(BigDecimal total) {
 	}
 
-	public record Gastos(List<GastoItem> items, BigDecimal insumos, BigDecimal total) {
+	/** Un gasto del mes con lo que ya se adelantó y lo que queda pendiente de pagar. */
+	public record GastoItem(String id, String nombre, BigDecimal monto, boolean fijo, List<Adelanto> adelantos,
+			BigDecimal adelantado, BigDecimal pendiente) {
+
+		public static GastoItem sinAdelantos(String id, String nombre, BigDecimal monto, boolean fijo) {
+			return new GastoItem(id, nombre, monto, fijo, List.of(), BigDecimal.ZERO, monto);
+		}
+	}
+
+	/** Un adelanto (abono) a un gasto. {@code deCaja}: el dinero salió de la caja ese día. */
+	public record Adelanto(UUID id, String dia, BigDecimal monto, boolean deCaja, String registradoPor) {
+	}
+
+	public record Gastos(List<GastoItem> items, BigDecimal insumos, BigDecimal total, BigDecimal adelantado,
+			BigDecimal pendiente) {
 	}
 
 	public record Anterior(BigDecimal ingresos, BigDecimal gananciaNeta) {

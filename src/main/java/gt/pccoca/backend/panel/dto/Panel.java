@@ -66,15 +66,32 @@ public final class Panel {
 			List<ProductoDia> productos, List<Movimiento> consumos, List<Movimiento> mermas, int entradas) {
 	}
 
+	/** Uno de los 10 más vendidos desde que se usa el sistema (unidades y lo cobrado). */
+	public record TopProducto(String nombre, int cantidad, BigDecimal total) {
+	}
+
+	/** Lo vendido (líneas propias) en un día de los últimos 7. */
+	public record VentaDia(String dia, BigDecimal total) {
+	}
+
+	/** Producto activo que no se ha vendido en los últimos 30 días. */
+	public record ProductoQuieto(UUID id, String nombre, String codigo, int stock) {
+	}
+
+	/** Cuántos productos llevan 30 días sin venderse y los primeros de la lista. */
+	public record SinMovimiento(int total, List<ProductoQuieto> productos) {
+	}
+
 	/**
 	 * Dashboard de Paola u Oscar. Además de lo del prototipo: ventas de ayer (para comparar), pedidos
-	 * por recibir, trabajos atrasados (más de 7 días sin estar listos) y, solo para Paola, lo que deben
-	 * los clientes en Pendientes.
+	 * por recibir, trabajos atrasados (más de 7 días sin estar listos), solo para Paola lo que deben
+	 * los clientes en Pendientes, el top 10 de siempre, las ventas de la semana y lo que no se mueve.
 	 */
 	@JsonInclude(JsonInclude.Include.NON_NULL)
 	public record Dashboard(String dueno, Dia hoy, Dia ayer, EnProceso enProceso, int entradasSinLeer,
 			int comentariosPorAtender, List<StockBajo> stockBajo, List<ProveedorHoy> proveedoresHoy,
 			int reclamosPendientes, Devoluciones devolucionesHoy, List<RecordatorioHoy> recordatorios,
-			ResumenDia resumen, int pedidosPorRecibir, int atrasados, PorCobrar porCobrar) {
+			ResumenDia resumen, int pedidosPorRecibir, int atrasados, PorCobrar porCobrar,
+			List<TopProducto> topProductos, List<VentaDia> ventasSemana, SinMovimiento sinMovimiento) {
 	}
 }
