@@ -329,11 +329,11 @@ public class PanelService {
 		Panel.SinMovimiento sinMovimiento(List<Producto> todos, Set<Categoria> mias) {
 			List<Producto> quietos = todos.stream()
 					.filter(p -> p.isActivo() && mias.contains(p.getCategoria()) && !vendidos.contains(p.getId()))
-					.sorted(Comparator.comparingInt(Producto::getStockDisponible).reversed()
+					.sorted(Comparator.comparingInt(Producto::unidadesALaVenta).reversed()
 							.thenComparing(Producto::getNombre))
 					.toList();
 			return new Panel.SinMovimiento(quietos.size(), quietos.stream().limit(SIN_MOVIMIENTO)
-					.map(p -> new Panel.ProductoQuieto(p.getId(), p.getNombre(), p.getCodigo(), p.getStockDisponible()))
+					.map(p -> new Panel.ProductoQuieto(p.getId(), p.getNombre(), p.getCodigo(), p.unidadesALaVenta()))
 					.toList());
 		}
 	}
