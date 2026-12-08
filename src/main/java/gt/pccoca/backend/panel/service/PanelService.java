@@ -44,10 +44,12 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -61,6 +63,9 @@ public class PanelService {
 
 	private static final int ULTIMAS_VENTAS = 5;
 	private static final int TOP_PRODUCTOS = 5;
+	private static final int SIN_MOVIMIENTO = 6;
+	private static final int DIAS_QUIETO = 30;
+	private static final int DIAS_SEMANA = 7;
 	private static final Duration ATRASADO = Duration.ofDays(7);
 
 	private final ComprobanteRepository comprobantes;
@@ -153,6 +158,7 @@ public class PanelService {
 		Predicate<UUID> esMio = id -> id != null && porId.containsKey(id) && mias.contains(porId.get(id).getCategoria());
 
 		Panel.ResumenDia resumenHoy = resumenDelDia(rol, hoy, porId, esMio);
+		Ultimos30 semana = ultimos30(hoy, esMio);
 		Panel.ResumenDia resumenAyer = resumenDelDia(rol, hoy.minusDays(1), porId, esMio);
 		LocalDate elegido = diaElegido(dia, hoy);
 		String tipo = tipoDe(rol);
@@ -181,7 +187,8 @@ public class PanelService {
 						.filter(p -> p.estado() == EstadoPedido.PENDIENTE || p.estado() == EstadoPedido.PARCIAL).count(),
 				(int) enProceso.stream().filter(p -> !Proceso.LISTO.equals(p.getEstado())
 						&& p.getFechaIngreso().isBefore(ahora.minus(ATRASADO))).count(),
-				rol == Rol.PAOLA ? porCobrar() : null, topDelMes(hoy, porId, esMio));
+				rol == Rol.PAOLA ? porCobrar() : null, topDeSiempre(porId, esMio), semana.ventas(),
+				semana.sinMovimiento(todos, mias));
 	}
 
 	// ─── Ayudas ───
@@ -296,26 +303,61 @@ public class PanelService {
 				(int) entradas.countByTipoAndFechaGreaterThanEqualAndFechaLessThan(tipoDe(rol), desde, hasta));
 	}
 
-	/** Los 10 productos (suyos) más vendidos del mes, por unidades. */
-	private List<Panel.TopProducto> topDelMes(LocalDate hoy, Map<UUID, Producto> porId, Predicate<UUID> esMio) {
+	/** Los 10 productos (suyos) más vendidos desde que se usa el sistema, por unidades. */
+	private List<Panel.TopProducto> topDeSiempre(Map<UUID, Producto> porId, Predicate<UUID> esMio) {
 		Map<UUID, Panel.TopProducto> top = new LinkedHashMap<>();
-		for (Comprobante v : comprobantes.entre(HoraGuatemala.inicioDelDia(hoy.withDayOfMonth(1)),
-				HoraGuatemala.inicioDelDia(hoy.plusDays(1)))) {
-			for (LineaComprobante l : v.getLineas()) {
-				if (!esMio.test(l.getProductoId())) {
-					continue;
-				}
-				Producto p = porId.get(l.getProductoId());
-				int u = l.getPresentacion() == Presentacion.PAQUETE && p.esFraccionable()
-						? l.getCantidad() * p.getUnidadesPorPaquete()
-						: l.getCantidad();
-				Panel.TopProducto antes = top.getOrDefault(p.getId(), new Panel.TopProducto(p.getNombre(), 0, BigDecimal.ZERO));
-				top.put(p.getId(), new Panel.TopProducto(p.getNombre(), antes.cantidad() + u,
-						Dinero.redondear(antes.total().add(cobrado(l)))));
+		for (Object[] fila : comprobantes.vendidoPorProducto()) {
+			UUID id = (UUID) fila[0];
+			if (!esMio.test(id)) {
+				continue;
 			}
+			Producto p = porId.get(id);
+			int cantidad = ((Number) fila[2]).intValue();
+			int u = fila[1] == Presentacion.PAQUETE && p.esFraccionable() ? cantidad * p.getUnidadesPorPaquete() : cantidad;
+			BigDecimal cobrado = fila[3] == null ? BigDecimal.ZERO : new BigDecimal(fila[3].toString());
+			Panel.TopProducto antes = top.getOrDefault(id, new Panel.TopProducto(p.getNombre(), 0, BigDecimal.ZERO));
+			top.put(id, new Panel.TopProducto(p.getNombre(), antes.cantidad() + u,
+					Dinero.redondear(antes.total().add(cobrado))));
 		}
 		return top.values().stream().sorted(Comparator.comparingInt(Panel.TopProducto::cantidad).reversed()
 				.thenComparing(Panel.TopProducto::total, Comparator.reverseOrder())).limit(10).toList();
+	}
+
+	/** Ventas (líneas propias) de los últimos 7 días y qué productos se vendieron en los últimos 30. */
+	private record Ultimos30(List<Panel.VentaDia> ventas, Set<UUID> vendidos) {
+
+		Panel.SinMovimiento sinMovimiento(List<Producto> todos, Set<Categoria> mias) {
+			List<Producto> quietos = todos.stream()
+					.filter(p -> p.isActivo() && mias.contains(p.getCategoria()) && !vendidos.contains(p.getId()))
+					.sorted(Comparator.comparingInt(Producto::getStockDisponible).reversed()
+							.thenComparing(Producto::getNombre))
+					.toList();
+			return new Panel.SinMovimiento(quietos.size(), quietos.stream().limit(SIN_MOVIMIENTO)
+					.map(p -> new Panel.ProductoQuieto(p.getId(), p.getNombre(), p.getCodigo(), p.getStockDisponible()))
+					.toList());
+		}
+	}
+
+	private Ultimos30 ultimos30(LocalDate hoy, Predicate<UUID> esMio) {
+		LocalDate desde = hoy.minusDays(DIAS_QUIETO - 1L);
+		LocalDate semana = hoy.minusDays(DIAS_SEMANA - 1L);
+		Map<LocalDate, BigDecimal> porDia = new TreeMap<>();
+		for (LocalDate d = semana; !d.isAfter(hoy); d = d.plusDays(1)) {
+			porDia.put(d, BigDecimal.ZERO);
+		}
+		Set<UUID> vendidos = new HashSet<>();
+		for (Comprobante v : comprobantes.entre(HoraGuatemala.inicioDelDia(desde),
+				HoraGuatemala.inicioDelDia(hoy.plusDays(1)))) {
+			LocalDate dia = HoraGuatemala.diaDe(v.getFecha());
+			for (LineaComprobante l : v.getLineas()) {
+				if (esMio.test(l.getProductoId())) {
+					vendidos.add(l.getProductoId());
+					porDia.computeIfPresent(dia, (k, t) -> t.add(cobrado(l)));
+				}
+			}
+		}
+		return new Ultimos30(porDia.entrySet().stream()
+				.map(e -> new Panel.VentaDia(e.getKey().toString(), Dinero.redondear(e.getValue()))).toList(), vendidos);
 	}
 
 	private List<Panel.Movimiento> movimientosDe(TipoMovimiento tipo, Instant desde, Instant hasta, List<UUID> suyos,

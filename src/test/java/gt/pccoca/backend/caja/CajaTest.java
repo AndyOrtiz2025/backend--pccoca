@@ -57,46 +57,64 @@ class CajaTest extends PruebaProductos {
 		assertThat(d.get("porEmpleado").get(1).get("total").asDouble()).isEqualTo(12.0);
 		assertThat(d.has("cuadre")).isFalse();
 
-		// El top 10 del mes del dashboard.
+		// Dashboard: top de siempre, ventas de los últimos 7 días y lo que no se ha vendido en 30.
+		crearOk(paola, simple("LIB-0002", "Borrador", 3));
 		mvc.perform(con(paola, get("/api/v1/dashboard")))
-				.andExpect(jsonPath("$.topMes[0].nombre").value("Cuaderno"))
-				.andExpect(jsonPath("$.topMes[0].cantidad").value(3))
-				.andExpect(jsonPath("$.topMes[0].total").value(36.0));
-		mvc.perform(con(oscar, get("/api/v1/dashboard"))).andExpect(jsonPath("$.topMes").isEmpty());
+				.andExpect(jsonPath("$.topProductos[0].nombre").value("Cuaderno"))
+				.andExpect(jsonPath("$.topProductos[0].cantidad").value(3))
+				.andExpect(jsonPath("$.topProductos[0].total").value(36.0))
+				.andExpect(jsonPath("$.ventasSemana.length()").value(7))
+				.andExpect(jsonPath("$.ventasSemana[6].dia").value(HOY.toString()))
+				.andExpect(jsonPath("$.ventasSemana[6].total").value(36.0))
+				.andExpect(jsonPath("$.ventasSemana[0].total").value(0.0))
+				.andExpect(jsonPath("$.sinMovimiento.total").value(1))
+				.andExpect(jsonPath("$.sinMovimiento.productos[0].nombre").value("Borrador"));
+		mvc.perform(con(oscar, get("/api/v1/dashboard"))).andExpect(jsonPath("$.topProductos").isEmpty())
+				.andExpect(jsonPath("$.sinMovimiento.total").value(0));
 	}
 
 	@Test
-	void externosTransferenciasYCuadre() throws Exception {
-		// Había Q 436 en caja (con Q 100 de sencillo): faltan Q 300 por explicar → impresiones.
-		JsonNode d = leer(mvc.perform(conJson(paola, post(DIA + "/externos"),
-				"{\"concepto\":\"Impresiones\",\"monto\":300}")).andExpect(status().isOk()));
-		assertThat(d.get("totalExternos").asDouble()).isEqualTo(300.0);
-		assertThat(d.get("externos").get(0).get("registradoPor").asString()).isEqualTo("Paola");
-		String externo = d.get("externos").get(0).get("id").asString();
-
-		mvc.perform(conJson(paola, post(DIA + "/cuadre"), "{\"fondo\":100,\"contado\":436}"))
+	void aperturaRecaudadoYDiferencia() throws Exception {
+		// Abrió con Q 100, recaudó Q 436 y el sistema registró Q 36: Q 300 entraron fuera del sistema.
+		mvc.perform(conJson(paola, post(DIA + "/cuadre"), "{\"fondo\":100,\"contado\":436,\"aperturaManana\":150}"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.cuadre.esperado").value(436.0))
-				.andExpect(jsonPath("$.cuadre.diferencia").value(0.0))
+				.andExpect(jsonPath("$.cuadre.esperado").value(136.0))
+				.andExpect(jsonPath("$.cuadre.diferencia").value(300.0))
+				.andExpect(jsonPath("$.cuadre.aperturaManana").value(150.0))
 				.andExpect(jsonPath("$.cuadre.por").value("Paola"));
-		// Corrige: Q 20 entraron por transferencia y en caja solo hay Q 400 → faltan Q 16.
+		mvc.perform(con(paola, get("/api/v1/reportes/" + MES))).andExpect(jsonPath("$.externos.total").value(300.0));
+		// Corrige: Q 20 entraron por transferencia y recaudó Q 100 → faltan Q 16.
 		mvc.perform(conJson(paola, post(DIA + "/cuadre"),
-				"{\"fondo\":100,\"contado\":400,\"transferencias\":20,\"nota\":\"Revisar con Ana\"}"))
-				.andExpect(jsonPath("$.cuadre.esperado").value(416.0))
+				"{\"fondo\":100,\"contado\":100,\"transferencias\":20,\"nota\":\"Revisar con Ana\"}"))
+				.andExpect(jsonPath("$.cuadre.esperado").value(116.0))
 				.andExpect(jsonPath("$.cuadre.diferencia").value(-16.0))
-				.andExpect(jsonPath("$.fondoSugerido").value(100.0));
-
-		mvc.perform(con(paola, delete(DIA + "/externos/" + externo))).andExpect(status().isOk())
-				.andExpect(jsonPath("$.totalExternos").value(0.0));
-		mvc.perform(con(paola, delete(DIA + "/externos/" + externo))).andExpect(status().isNotFound());
+				.andExpect(jsonPath("$.cuadre.aperturaManana").doesNotExist())
+				.andExpect(jsonPath("$.cuadre.nota").value("Revisar con Ana"));
+		mvc.perform(conJson(paola, post(DIA + "/cuadre"), "{\"fondo\":100,\"contado\":100,\"aperturaManana\":101}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("No puedes dejar para mañana más de lo que hay en caja"));
 
 		mvc.perform(con(paola, get("/api/v1/caja/meses/" + MES)))
 				.andExpect(jsonPath("$.dias.length()").value(1))
 				.andExpect(jsonPath("$.dias[0].cuadrado").value(true))
 				.andExpect(jsonPath("$.totales.ventasPaola").value(36.0))
-				.andExpect(jsonPath("$.faltantes").value(16.0))
+				.andExpect(jsonPath("$.totales.faltantes").value(16.0))
+				.andExpect(jsonPath("$.totales.fueraDelSistema").value(0.0))
+				.andExpect(jsonPath("$.totales.total").value(20.0))
 				.andExpect(jsonPath("$.diasSinCuadre").value(0))
 				.andExpect(jsonPath("$.porEmpleado[0].nombre").value("Carlos"));
+	}
+
+	@Test
+	void laAperturaDeHoyEsLaQueDijoAyer() throws Exception {
+		LocalDate ayer = HOY.minusDays(1);
+		jdbc.update("""
+				INSERT INTO cuadre_caja (dia, fondo, contado, transferencias, apertura_manana, sistema, salidas, diferencia,
+				  cuadrado_por, fecha) VALUES (?, 100, 500, 0, 250, 0, 0, 400, 'Paola', now())
+				""", java.sql.Date.valueOf(ayer));
+		assertThat(dia().get("fondoSugerido").asDouble()).isEqualTo(250.0);
+		jdbc.update("UPDATE cuadre_caja SET apertura_manana = NULL WHERE dia = ?", java.sql.Date.valueOf(ayer));
+		assertThat(dia().get("fondoSugerido").asDouble()).isEqualTo(100.0);
 	}
 
 	@Test
@@ -150,12 +168,12 @@ class CajaTest extends PruebaProductos {
 		mvc.perform(con(paola, get("/api/v1/caja/dias/" + HOY.plusDays(1)))).andExpect(status().isConflict())
 				.andExpect(jsonPath("$.message").value("Ese día todavía no llega"));
 		mvc.perform(con(paola, get("/api/v1/caja/dias/ayer"))).andExpect(status().isBadRequest());
-		mvc.perform(conJson(paola, post(DIA + "/externos"), "{\"concepto\":\"Copias\",\"monto\":0}"))
+		mvc.perform(conJson(paola, post(DIA + "/cuadre"), "{\"fondo\":-1,\"contado\":5}"))
 				.andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.message").value("El monto debe ser mayor que cero"));
+				.andExpect(jsonPath("$.message").value("El monto no puede ser negativo"));
 		mvc.perform(conJson(paola, post(DIA + "/cuadre"), "{\"fondo\":100}")).andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.message").value("Escribe cuánto efectivo hay"));
-		// En el reporte, lo cobrado de Pendientes y lo externo del negocio (solo Paola).
+				.andExpect(jsonPath("$.message").value("Escribe cuánto recaudaron en caja"));
+		// En el reporte, lo cobrado de Pendientes y lo que entró fuera del sistema (solo Paola).
 		mvc.perform(con(paola, get("/api/v1/reportes/" + MES))).andExpect(jsonPath("$.cobradoPendientes").value(0))
 				.andExpect(jsonPath("$.externos.total").value(0));
 		mvc.perform(con(oscar, get("/api/v1/reportes/" + MES))).andExpect(jsonPath("$.externos").doesNotExist());

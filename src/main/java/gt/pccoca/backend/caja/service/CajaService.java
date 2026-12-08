@@ -2,7 +2,6 @@ package gt.pccoca.backend.caja.service;
 
 import gt.pccoca.backend.caja.dto.Caja;
 import gt.pccoca.backend.caja.dto.CuadreRequest;
-import gt.pccoca.backend.caja.dto.ExternoRequest;
 import gt.pccoca.backend.catalogos.entity.Tramite;
 import gt.pccoca.backend.catalogos.repository.TramiteRepository;
 import gt.pccoca.backend.devoluciones.entity.Devolucion;
@@ -50,8 +49,9 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Cuadre de caja (solo Paola). El empleado no registra nada extra: al final del día el sistema
  * suma lo que se registró (ventas, trámites y servicios cobrados, abonos de Pendientes y lo que
- * pagaron de más en devoluciones), Paola cuenta el efectivo y anota lo que entró por fuera
- * (impresiones, copias…) y lo que entró por transferencia.
+ * pagaron de más en devoluciones). Paola dice con cuánto abrió, cuánto recaudó en caja, lo que
+ * entró por transferencia y con cuánto abrirá mañana. Lo que sobra son ingresos fuera del sistema
+ * (impresiones, copias, internet…); lo que falta, faltante.
  */
 @Service
 public class CajaService {
@@ -93,19 +93,16 @@ public class CajaService {
 	record Movimiento(LocalDate dia, String empleado, Tipo tipo, BigDecimal monto) {
 	}
 
-	private record Externo(UUID id, LocalDate dia, String concepto, BigDecimal monto, String registradoPor) {
-	}
-
 	private record Salida(LocalDate dia, String concepto, BigDecimal monto, String registradoPor) {
 	}
 
 	private record Guardado(LocalDate dia, BigDecimal fondo, BigDecimal contado, BigDecimal transferencias,
-			BigDecimal esperado, BigDecimal diferencia, String nota, String por, Instant fecha) {
+			BigDecimal aperturaManana, BigDecimal esperado, BigDecimal diferencia, String nota, String por,
+			Instant fecha) {
 	}
 
 	/** Todo lo de un rango de días, cargado una sola vez. */
-	private record Rango(List<Movimiento> movimientos, List<Externo> externos, List<Salida> salidas,
-			Map<LocalDate, Guardado> cuadres) {
+	private record Rango(List<Movimiento> movimientos, List<Salida> salidas, Map<LocalDate, Guardado> cuadres) {
 	}
 
 	private Rango cargar(LocalDate desde, LocalDate hasta) {
@@ -123,11 +120,6 @@ public class CajaService {
 		for (PagoCuenta p : pagos.findByFechaGreaterThanEqualAndFechaLessThan(inicio, fin)) {
 			movs.add(new Movimiento(HoraGuatemala.diaDe(p.getFecha()), p.getRegistradoPor(), Tipo.ABONOS, p.getMonto()));
 		}
-		List<Externo> externos = jdbc.query(
-				"SELECT id, dia, concepto, monto, registrado_por FROM movimiento_externo WHERE dia BETWEEN ? AND ? ORDER BY created_at",
-				(rs, n) -> new Externo(rs.getObject("id", UUID.class), rs.getDate("dia").toLocalDate(),
-						rs.getString("concepto"), rs.getBigDecimal("monto"), rs.getString("registrado_por")),
-				Date.valueOf(desde), Date.valueOf(hasta));
 		List<Salida> salidas = jdbc.query("""
 				SELECT a.dia, g.nombre, a.monto, a.registrado_por FROM gasto_adelanto a JOIN gasto g ON g.id = a.gasto_id
 				WHERE a.de_caja AND a.dia BETWEEN ? AND ? ORDER BY a.created_at
@@ -136,14 +128,14 @@ public class CajaService {
 		Map<LocalDate, Guardado> cuadres = new HashMap<>();
 		jdbc.query("SELECT * FROM cuadre_caja WHERE dia BETWEEN ? AND ?", rs -> {
 			LocalDate dia = rs.getDate("dia").toLocalDate();
-			BigDecimal esperado = rs.getBigDecimal("fondo").add(rs.getBigDecimal("sistema"))
-					.add(rs.getBigDecimal("externos")).subtract(rs.getBigDecimal("salidas"))
-					.subtract(rs.getBigDecimal("transferencias"));
+			BigDecimal esperado = esperado(rs.getBigDecimal("fondo"), rs.getBigDecimal("sistema"),
+					rs.getBigDecimal("salidas"), rs.getBigDecimal("transferencias"));
 			cuadres.put(dia, new Guardado(dia, rs.getBigDecimal("fondo"), rs.getBigDecimal("contado"),
-					rs.getBigDecimal("transferencias"), esperado, rs.getBigDecimal("diferencia"), rs.getString("nota"),
-					rs.getString("cuadrado_por"), rs.getTimestamp("fecha").toInstant()));
+					rs.getBigDecimal("transferencias"), rs.getBigDecimal("apertura_manana"), esperado,
+					rs.getBigDecimal("diferencia"), rs.getString("nota"), rs.getString("cuadrado_por"),
+					rs.getTimestamp("fecha").toInstant()));
 		}, Date.valueOf(desde), Date.valueOf(hasta));
-		return new Rango(movs, externos, salidas, cuadres);
+		return new Rango(movs, salidas, cuadres);
 	}
 
 	/** Cada venta se reparte entre Paola y Oscar según de quién es cada producto. */
@@ -224,6 +216,12 @@ public class CajaService {
 
 	// ─── Armar el día y el mes ───
 
+	/** Lo que debería haber en efectivo: con lo que abrió + lo registrado − salidas − transferencias. */
+	private static BigDecimal esperado(BigDecimal fondo, BigDecimal sistema, BigDecimal salidas,
+			BigDecimal transferencias) {
+		return Dinero.redondear(fondo.add(sistema).subtract(salidas).subtract(transferencias));
+	}
+
 	private static BigDecimal suma(List<BigDecimal> montos) {
 		return Dinero.redondear(montos.stream().reduce(BigDecimal.ZERO, BigDecimal::add));
 	}
@@ -253,22 +251,20 @@ public class CajaService {
 
 	private Caja.Dia armarDia(LocalDate dia, Rango r) {
 		List<Movimiento> movs = r.movimientos().stream().filter(m -> m.dia().equals(dia)).toList();
-		List<Caja.Externo> externos = r.externos().stream().filter(x -> x.dia().equals(dia))
-				.map(x -> new Caja.Externo(x.id(), x.concepto(), x.monto(), x.registradoPor())).toList();
 		List<Caja.Salida> salidas = r.salidas().stream().filter(s -> s.dia().equals(dia))
 				.map(s -> new Caja.Salida(s.concepto(), s.monto(), s.registradoPor())).toList();
 		Guardado g = r.cuadres().get(dia);
 		Caja.Cuadre cuadre = g == null ? null
-				: new Caja.Cuadre(g.fondo(), g.contado(), g.transferencias(), g.esperado(), g.diferencia(), g.nota(),
-						g.por(), g.fecha());
-		return new Caja.Dia(dia.toString(), sistema(movs), porEmpleado(movs), externos,
-				suma(externos.stream().map(Caja.Externo::monto).toList()), salidas,
-				suma(salidas.stream().map(Caja.Salida::monto).toList()), fondoSugerido(dia), cuadre);
+				: new Caja.Cuadre(g.fondo(), g.contado(), g.transferencias(), g.aperturaManana(), g.esperado(),
+						g.diferencia(), g.nota(), g.por(), g.fecha());
+		return new Caja.Dia(dia.toString(), sistema(movs), porEmpleado(movs), salidas,
+				suma(salidas.stream().map(Caja.Salida::monto).toList()), aperturaSugerida(dia), cuadre);
 	}
 
-	/** El sencillo del último cuadre (si no hay, cero). */
-	private BigDecimal fondoSugerido(LocalDate dia) {
-		List<BigDecimal> f = jdbc.queryForList("SELECT fondo FROM cuadre_caja WHERE dia <= ? ORDER BY dia DESC LIMIT 1",
+	/** Con cuánto dijo Paola que abriría en el último cierre antes de este día (si no dijo, con lo que abrió). */
+	private BigDecimal aperturaSugerida(LocalDate dia) {
+		List<BigDecimal> f = jdbc.queryForList(
+				"SELECT COALESCE(apertura_manana, fondo) FROM cuadre_caja WHERE dia < ? ORDER BY dia DESC LIMIT 1",
 				BigDecimal.class, Date.valueOf(dia));
 		return f.isEmpty() ? BigDecimal.ZERO : f.get(0);
 	}
@@ -299,96 +295,70 @@ public class CajaService {
 		Rango r = cargar(desde, hasta);
 		Set<LocalDate> dias = new TreeSet<>();
 		r.movimientos().forEach(x -> dias.add(x.dia()));
-		r.externos().forEach(x -> dias.add(x.dia()));
 		r.salidas().forEach(x -> dias.add(x.dia()));
 		dias.addAll(r.cuadres().keySet());
 		Map<LocalDate, Caja.ResumenDia> lista = new TreeMap<>();
 		for (LocalDate d : dias) {
 			BigDecimal sistema = suma(r.movimientos().stream().filter(x -> x.dia().equals(d)).map(Movimiento::monto).toList());
-			BigDecimal externos = suma(r.externos().stream().filter(x -> x.dia().equals(d)).map(Externo::monto).toList());
 			BigDecimal salidas = suma(r.salidas().stream().filter(x -> x.dia().equals(d)).map(Salida::monto).toList());
 			Guardado g = r.cuadres().get(d);
-			lista.put(d, new Caja.ResumenDia(d.toString(), sistema, externos, salidas, g == null ? null : g.contado(),
+			lista.put(d, new Caja.ResumenDia(d.toString(), sistema, salidas, g == null ? null : g.contado(),
 					g == null ? null : g.diferencia(), g != null));
 		}
 		Caja.Sistema s = sistema(r.movimientos());
-		BigDecimal externos = suma(r.externos().stream().map(Externo::monto).toList());
 		BigDecimal salidas = suma(r.salidas().stream().map(Salida::monto).toList());
 		List<BigDecimal> diferencias = r.cuadres().values().stream().map(Guardado::diferencia).toList();
+		BigDecimal fuera = suma(diferencias.stream().filter(x -> x.signum() > 0).toList());
+		BigDecimal faltantes = suma(diferencias.stream().filter(x -> x.signum() < 0).map(BigDecimal::negate).toList());
 		return new Caja.Mes(m.toString(), new ArrayList<>(lista.values()),
 				new Caja.Totales(s.ventasPaola(), s.ventasOscar(), s.tramites(), s.servicios(), s.abonos(),
-						s.devoluciones(), externos, salidas, Dinero.redondear(s.total().add(externos).subtract(salidas))),
-				suma(diferencias.stream().filter(x -> x.signum() > 0).toList()),
-				suma(diferencias.stream().filter(x -> x.signum() < 0).map(BigDecimal::negate).toList()),
+						s.devoluciones(), fuera, faltantes, salidas,
+						Dinero.redondear(s.total().add(fuera).subtract(faltantes).subtract(salidas))),
 				(int) lista.values().stream().filter(x -> !x.cuadrado()).count(), porEmpleado(r.movimientos()));
 	}
 
 	// ─── Lo que anota Paola ───
 
-	@Transactional
-	public Caja.Dia agregarExterno(UsuarioActual yo, String dia, ExternoRequest d) {
-		LocalDate fecha = diaValido(yo, dia);
-		String concepto = d == null || d.concepto() == null ? "" : d.concepto().strip();
-		if (concepto.length() < 2) {
-			throw invalido("Escribe de qué fue (ej. Impresiones)");
-		}
-		if (concepto.length() > 80) {
-			throw invalido("Máximo 80 caracteres");
-		}
-		BigDecimal monto = monto(d.monto(), false);
-		jdbc.update("INSERT INTO movimiento_externo (dia, concepto, monto, registrado_por) VALUES (?, ?, ?, ?)",
-				Date.valueOf(fecha), concepto, monto, yo.nombre());
-		return armarDia(fecha, cargar(fecha, fecha));
-	}
-
-	@Transactional
-	public Caja.Dia quitarExterno(UsuarioActual yo, String dia, UUID id) {
-		LocalDate fecha = diaValido(yo, dia);
-		if (jdbc.update("DELETE FROM movimiento_externo WHERE id = ? AND dia = ?", id, Date.valueOf(fecha)) == 0) {
-			throw BusinessException.notFound("Ese movimiento ya no existe");
-		}
-		return armarDia(fecha, cargar(fecha, fecha));
-	}
-
 	/** Guarda (o corrige) el cuadre del día con lo que hay en este momento. */
 	@Transactional
 	public Caja.Dia cuadrar(UsuarioActual yo, String dia, CuadreRequest d) {
 		LocalDate fecha = diaValido(yo, dia);
-		if (d == null) {
-			throw invalido("Escribe cuánto efectivo hay");
+		if (d == null || d.contado() == null) {
+			throw invalido("Escribe cuánto recaudaron en caja");
 		}
-		BigDecimal fondo = d.fondo() == null ? BigDecimal.ZERO : monto(d.fondo(), true);
-		if (d.contado() == null) {
-			throw invalido("Escribe cuánto efectivo hay");
+		BigDecimal fondo = d.fondo() == null ? BigDecimal.ZERO : monto(d.fondo());
+		BigDecimal contado = monto(d.contado());
+		BigDecimal transferencias = d.transferencias() == null ? BigDecimal.ZERO : monto(d.transferencias());
+		BigDecimal manana = d.aperturaManana() == null ? null : monto(d.aperturaManana());
+		if (manana != null && manana.compareTo(contado) > 0) {
+			throw invalido("No puedes dejar para mañana más de lo que hay en caja");
 		}
-		BigDecimal contado = monto(d.contado(), true);
-		BigDecimal transferencias = d.transferencias() == null ? BigDecimal.ZERO : monto(d.transferencias(), true);
 		String nota = d.nota() == null || d.nota().isBlank() ? null : d.nota().strip();
 		if (nota != null && nota.length() > 300) {
 			throw invalido("Máximo 300 caracteres");
 		}
 		Caja.Dia actual = armarDia(fecha, cargar(fecha, fecha));
-		BigDecimal esperado = fondo.add(actual.sistema().total()).add(actual.totalExternos())
-				.subtract(actual.totalSalidas()).subtract(transferencias);
+		BigDecimal esperado = esperado(fondo, actual.sistema().total(), actual.totalSalidas(), transferencias);
 		BigDecimal diferencia = Dinero.redondear(contado.subtract(esperado));
 		jdbc.update("""
-				INSERT INTO cuadre_caja (dia, fondo, contado, transferencias, sistema, externos, salidas, diferencia, nota,
-				  cuadrado_por, fecha)
+				INSERT INTO cuadre_caja (dia, fondo, contado, transferencias, apertura_manana, sistema, salidas,
+				  diferencia, nota, cuadrado_por, fecha)
 				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				ON CONFLICT (dia) DO UPDATE SET fondo = EXCLUDED.fondo, contado = EXCLUDED.contado,
-				  transferencias = EXCLUDED.transferencias, sistema = EXCLUDED.sistema, externos = EXCLUDED.externos,
-				  salidas = EXCLUDED.salidas, diferencia = EXCLUDED.diferencia, nota = EXCLUDED.nota,
-				  cuadrado_por = EXCLUDED.cuadrado_por, fecha = EXCLUDED.fecha
-				""", Date.valueOf(fecha), fondo, contado, transferencias, actual.sistema().total(), actual.totalExternos(),
+				  transferencias = EXCLUDED.transferencias, apertura_manana = EXCLUDED.apertura_manana,
+				  sistema = EXCLUDED.sistema, salidas = EXCLUDED.salidas, diferencia = EXCLUDED.diferencia,
+				  nota = EXCLUDED.nota, cuadrado_por = EXCLUDED.cuadrado_por, fecha = EXCLUDED.fecha
+				""", Date.valueOf(fecha), fondo, contado, transferencias, manana, actual.sistema().total(),
 				actual.totalSalidas(), diferencia, nota, yo.nombre(), Timestamp.from(hora.ahora()));
 		return armarDia(fecha, cargar(fecha, fecha));
 	}
 
-	/** Lo externo de un mes (para el reporte mensual de Paola). */
+	/** Lo que sobró en los cuadres del mes: ingresos fuera del sistema (para el reporte de Paola). */
 	@Transactional(readOnly = true)
-	public BigDecimal externosDelMes(YearMonth mes) {
+	public BigDecimal fueraDelSistema(YearMonth mes) {
 		BigDecimal total = jdbc.queryForObject(
-				"SELECT COALESCE(SUM(monto), 0) FROM movimiento_externo WHERE dia BETWEEN ? AND ?", BigDecimal.class,
+				"SELECT COALESCE(SUM(diferencia), 0) FROM cuadre_caja WHERE diferencia > 0 AND dia BETWEEN ? AND ?",
+				BigDecimal.class,
 				Date.valueOf(mes.atDay(1)), Date.valueOf(mes.atEndOfMonth()));
 		return Dinero.redondear(total == null ? BigDecimal.ZERO : total);
 	}
@@ -423,12 +393,9 @@ public class CajaService {
 		return d;
 	}
 
-	private static BigDecimal monto(BigDecimal monto, boolean ceroPermitido) {
-		if (monto == null) {
-			throw invalido("Escribe el monto");
-		}
-		if (monto.signum() < 0 || (!ceroPermitido && monto.signum() == 0)) {
-			throw invalido(ceroPermitido ? "El monto no puede ser negativo" : "El monto debe ser mayor que cero");
+	private static BigDecimal monto(BigDecimal monto) {
+		if (monto.signum() < 0) {
+			throw invalido("El monto no puede ser negativo");
 		}
 		if (monto.compareTo(MAXIMO) > 0) {
 			throw invalido("Revisa el monto");

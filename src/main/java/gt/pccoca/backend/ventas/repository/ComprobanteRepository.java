@@ -16,6 +16,13 @@ public interface ComprobanteRepository extends JpaRepository<Comprobante, UUID> 
 	Optional<Comprobante> findByNumero(String numero);
 
 	/** Ventas de un rango de fechas con sus líneas (dashboards). */
+	/** Lo vendido de cada producto desde siempre: producto, presentación, cantidad y lo cobrado. */
+	@Query("""
+			select l.productoId, l.presentacion, sum(l.cantidad), sum(l.subtotal - coalesce(l.descuento, 0))
+			from LineaComprobante l group by l.productoId, l.presentacion
+			""")
+	List<Object[]> vendidoPorProducto();
+
 	@Query("select distinct c from Comprobante c left join fetch c.lineas where c.fecha >= :desde and c.fecha < :hasta")
 	List<Comprobante> entre(@Param("desde") Instant desde, @Param("hasta") Instant hasta);
 

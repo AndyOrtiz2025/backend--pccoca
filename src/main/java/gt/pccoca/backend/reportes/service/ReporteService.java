@@ -268,7 +268,7 @@ public class ReporteService {
 						.map(p -> new Reporte.SinMovimiento(p.getId(), p.getCodigo(), p.getNombre())).toList(),
 				mermas(ctx, desde, hasta, suyos), ventas.descuentos(), dev, reclamos(ctx.dueno, desde, hasta),
 				compras(ctx, desde, hasta), ventas.porEmpleado(), ventas.dias(), cobrado.total(),
-				ctx.paola() ? new Reporte.Externos(caja.externosDelMes(mes)) : null);
+				ctx.paola() ? new Reporte.Externos(caja.fueraDelSistema(mes)) : null);
 	}
 
 	// ─── 1. Ventas de mostrador (lo cobrado de verdad: si hubo vale, ya sin su parte) ───

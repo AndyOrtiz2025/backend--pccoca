@@ -2,6 +2,10 @@ package gt.pccoca.backend.caja.dto;
 
 import java.math.BigDecimal;
 
-/** Lo que Paola contó: el sencillo del fondo, el efectivo y lo que entró por transferencia. */
-public record CuadreRequest(BigDecimal fondo, BigDecimal contado, BigDecimal transferencias, String nota) {
+/**
+ * El cierre de Paola: con cuánto abrió caja hoy ({@code fondo}), cuánto recaudó en caja
+ * ({@code contado}), lo que entró por transferencia y con cuánto abrirá caja mañana.
+ */
+public record CuadreRequest(BigDecimal fondo, BigDecimal contado, BigDecimal transferencias,
+		BigDecimal aperturaManana, String nota) {
 }

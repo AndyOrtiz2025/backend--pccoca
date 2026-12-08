@@ -56,3 +56,18 @@ databaseChangeLog:
               );
               CREATE INDEX idx_gasto_adelanto_gasto ON gasto_adelanto (gasto_id);
               CREATE INDEX idx_gasto_adelanto_dia ON gasto_adelanto (dia) WHERE de_caja;
+
+  - changeSet:
+      id: 014-03-apertura-de-caja
+      author: andy
+      comment: >
+        Lo que sobra al cuadrar ya son las impresiones, copias e internet: no se anotan aparte.
+        Paola dice con cuánto abrirá caja mañana.
+      changes:
+        - sql:
+            sql: >
+              DROP TABLE movimiento_externo;
+              ALTER TABLE cuadre_caja DROP COLUMN externos;
+              ALTER TABLE cuadre_caja ADD COLUMN apertura_manana NUMERIC(12, 2);
+              ALTER TABLE cuadre_caja ADD CONSTRAINT ck_cuadre_caja_apertura_manana
+                CHECK (apertura_manana IS NULL OR (apertura_manana >= 0 AND apertura_manana <= contado));

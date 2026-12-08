@@ -2,13 +2,10 @@ package gt.pccoca.backend.caja.controller;
 
 import gt.pccoca.backend.caja.dto.Caja;
 import gt.pccoca.backend.caja.dto.CuadreRequest;
-import gt.pccoca.backend.caja.dto.ExternoRequest;
 import gt.pccoca.backend.caja.service.CajaService;
 import gt.pccoca.backend.shared.security.UsuarioActual;
-import java.util.UUID;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -36,18 +33,6 @@ public class CajaController {
 	@GetMapping("/meses/{mes}")
 	public Caja.Mes mes(@AuthenticationPrincipal UsuarioActual yo, @PathVariable String mes) {
 		return caja.mes(yo, mes);
-	}
-
-	@PostMapping("/dias/{dia}/externos")
-	public Caja.Dia agregarExterno(@AuthenticationPrincipal UsuarioActual yo, @PathVariable String dia,
-			@RequestBody ExternoRequest datos) {
-		return caja.agregarExterno(yo, dia, datos);
-	}
-
-	@DeleteMapping("/dias/{dia}/externos/{id}")
-	public Caja.Dia quitarExterno(@AuthenticationPrincipal UsuarioActual yo, @PathVariable String dia,
-			@PathVariable UUID id) {
-		return caja.quitarExterno(yo, dia, id);
 	}
 
 	@PostMapping("/dias/{dia}/cuadre")

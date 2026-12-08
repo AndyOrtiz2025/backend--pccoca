@@ -22,7 +22,7 @@ public record Reporte(String dueno, String mes, List<Linea> lineas, BigDecimal v
 	public record Servicios(String etiqueta, BigDecimal monto, int cantidad) {
 	}
 
-	/** Dinero que entró por fuera del sistema (impresiones, copias…): es del negocio, no suma a la ganancia. */
+	/** Lo que sobró en los cuadres del mes (impresiones, copias, internet…): es del negocio, no suma a la ganancia. */
 	public record Externos(BigDecimal total) {
 	}
 
