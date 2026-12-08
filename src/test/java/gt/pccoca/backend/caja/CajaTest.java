@@ -97,6 +97,7 @@ class CajaTest extends PruebaProductos {
 		mvc.perform(con(paola, get("/api/v1/caja/meses/" + MES)))
 				.andExpect(jsonPath("$.dias.length()").value(1))
 				.andExpect(jsonPath("$.dias[0].cuadrado").value(true))
+				.andExpect(jsonPath("$.dias[0].entro").value(20.0))
 				.andExpect(jsonPath("$.totales.ventasPaola").value(36.0))
 				.andExpect(jsonPath("$.totales.faltantes").value(16.0))
 				.andExpect(jsonPath("$.totales.fueraDelSistema").value(0.0))

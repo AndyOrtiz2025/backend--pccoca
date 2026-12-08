@@ -98,7 +98,7 @@ public class CajaService {
 
 	private record Guardado(LocalDate dia, BigDecimal fondo, BigDecimal contado, BigDecimal transferencias,
 			BigDecimal aperturaManana, BigDecimal esperado, BigDecimal diferencia, String nota, String por,
-			Instant fecha) {
+			Instant fecha, BigDecimal entro) {
 	}
 
 	/** Todo lo de un rango de días, cargado una sola vez. */
@@ -133,7 +133,9 @@ public class CajaService {
 			cuadres.put(dia, new Guardado(dia, rs.getBigDecimal("fondo"), rs.getBigDecimal("contado"),
 					rs.getBigDecimal("transferencias"), rs.getBigDecimal("apertura_manana"), esperado,
 					rs.getBigDecimal("diferencia"), rs.getString("nota"), rs.getString("cuadrado_por"),
-					rs.getTimestamp("fecha").toInstant()));
+					rs.getTimestamp("fecha").toInstant(),
+					Dinero.redondear(rs.getBigDecimal("contado").subtract(rs.getBigDecimal("fondo"))
+							.add(rs.getBigDecimal("transferencias")).add(rs.getBigDecimal("salidas")))));
 		}, Date.valueOf(desde), Date.valueOf(hasta));
 		return new Rango(movs, salidas, cuadres);
 	}
@@ -302,7 +304,7 @@ public class CajaService {
 			BigDecimal sistema = suma(r.movimientos().stream().filter(x -> x.dia().equals(d)).map(Movimiento::monto).toList());
 			BigDecimal salidas = suma(r.salidas().stream().filter(x -> x.dia().equals(d)).map(Salida::monto).toList());
 			Guardado g = r.cuadres().get(d);
-			lista.put(d, new Caja.ResumenDia(d.toString(), sistema, salidas, g == null ? null : g.contado(),
+			lista.put(d, new Caja.ResumenDia(d.toString(), sistema, salidas, g == null ? null : g.entro(),
 					g == null ? null : g.diferencia(), g != null));
 		}
 		Caja.Sistema s = sistema(r.movimientos());

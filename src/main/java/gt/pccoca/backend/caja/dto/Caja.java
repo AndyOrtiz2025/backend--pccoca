@@ -41,8 +41,12 @@ public final class Caja {
 			BigDecimal totalSalidas, BigDecimal fondoSugerido, Cuadre cuadre) {
 	}
 
+	/**
+	 * Un día del mes. {@code entro}: lo que entró ese día (recaudado − apertura + transferencias +
+	 * salidas de caja); la diferencia es {@code entro} − sistema.
+	 */
 	@JsonInclude(JsonInclude.Include.NON_NULL)
-	public record ResumenDia(String dia, BigDecimal sistema, BigDecimal salidas, BigDecimal contado,
+	public record ResumenDia(String dia, BigDecimal sistema, BigDecimal salidas, BigDecimal entro,
 			BigDecimal diferencia, boolean cuadrado) {
 	}
 
