@@ -15,6 +15,8 @@ public interface ReclamoRepository extends JpaRepository<Reclamo, UUID> {
 
 	List<Reclamo> findByAdminAndEstado(String admin, EstadoReclamo estado);
 
+	List<Reclamo> findByAdmin(String admin);
+
 	List<Reclamo> findByAdminAndProveedorId(String admin, UUID proveedorId);
 
 	/** Bloqueado: dos clics a "Resolver" no lo resuelven dos veces. */

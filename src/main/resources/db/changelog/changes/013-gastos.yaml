@@ -1,0 +1,32 @@
+# Gastos del mes de Paola u Oscar. Un mes queda "anotado" al primer cambio (gasto_mes); mientras
+# no se anota, el reporte muestra los fijos del último mes anotado con su mismo monto.
+databaseChangeLog:
+  - changeSet:
+      id: 013-01-gastos
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              CREATE TABLE gasto_mes (
+                dueno VARCHAR(6) NOT NULL,
+                mes VARCHAR(7) NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_gasto_mes PRIMARY KEY (dueno, mes),
+                CONSTRAINT ck_gasto_mes_dueno CHECK (dueno IN ('paola', 'oscar')),
+                CONSTRAINT ck_gasto_mes_mes CHECK (mes ~ '^20[0-9]{2}-(0[1-9]|1[0-2])$')
+              );
+              CREATE TABLE gasto (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                dueno VARCHAR(6) NOT NULL,
+                mes VARCHAR(7) NOT NULL,
+                nombre VARCHAR(60) NOT NULL,
+                monto NUMERIC(12, 2) NOT NULL,
+                fijo BOOLEAN NOT NULL DEFAULT FALSE,
+                posicion INT NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_gasto PRIMARY KEY (id),
+                CONSTRAINT fk_gasto_mes FOREIGN KEY (dueno, mes) REFERENCES gasto_mes (dueno, mes),
+                CONSTRAINT ck_gasto_monto CHECK (monto >= 0 AND monto <= 1000000)
+              );
+              CREATE INDEX idx_gasto_mes ON gasto (dueno, mes, posicion);
