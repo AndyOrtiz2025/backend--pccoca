@@ -4,7 +4,7 @@ Esta guía deja PC Coca funcionando en `https://pccoca.com`, con respaldos diari
 
 ## Cómo queda armado
 
-Un solo servidor (Contabo, Ubuntu 24.04) con 4 programas en Docker:
+Un solo servidor (OVHcloud VPS-1: 2 núcleos, 4 GB de RAM, Ubuntu 24.04) con 4 programas en Docker:
 
 | Programa | Qué hace | ¿Se ve desde internet? |
 |---|---|---|
@@ -19,7 +19,7 @@ Las fotos y archivos se guardan en el disco del servidor. Cada noche a las 3:15 
 
 | Qué | Dónde | Costo aproximado |
 |---|---|---|
-| Servidor Cloud VPS 10 | Contabo | ~$4.50 al mes |
+| Servidor VPS-1, sin compromiso | OVHcloud (US East, Virginia) | ~$5.35 al mes |
 | Dominio `pccoca.com` | Cloudflare | ~$10.46 al año |
 | Correos del sistema y de Paola | Resend + Cloudflare Email Routing | Gratis |
 | Respaldos | Backblaze B2 | Gratis hasta 10 GB |
@@ -56,14 +56,15 @@ Copia esa línea completa (empieza con `ssh-ed25519`). **Nunca compartas** el ar
 1. Crea una cuenta en [cloudflare.com](https://www.cloudflare.com).
 2. Ve a **Domain Registration → Register Domains**, busca `pccoca.com` y cómpralo (1 año).
 
-## Paso 4. Comprar el servidor en Contabo
+## Paso 4. Comprar el servidor en OVHcloud
 
-1. En [contabo.com](https://contabo.com) elige **Cloud VPS 10**, pago **mensual**.
-2. **Region:** United States (la más cercana a Guatemala que ofrezcan).
-3. **Image:** Ubuntu 24.04.
-4. **Login & password:** pon una contraseña de root fuerte y guárdala. Si hay un campo **SSH Key**, pega la línea del paso 2.
-5. Sin extras (no hace falta su backup automático: usamos Backblaze).
-6. Paga. En unos minutos llega un correo con la **IP** del servidor (algo como `123.45.67.89`).
+1. En [us.ovhcloud.com/vps](https://us.ovhcloud.com/vps/) elige **VPS-1** → **Configure**.
+2. **Commitment:** No commitment (mes a mes). **Location:** North America (US - East - Vint Hill). **Image:** Ubuntu **24.04**.
+3. **Options:** ninguna (el respaldo automático estándar de OVH viene incluido; además usamos Backblaze).
+4. Crea la cuenta (tipo **Particular**), paga y espera la validación.
+5. Llega un correo de «tu VPS está listo» con la **IP** (algo como `51.81.12.34`) y el usuario **`ubuntu`**. La IP también sale en el Manager → **Bare Metal Cloud → Virtual private servers**.
+
+> Si algún día se usa otro proveedor (Contabo, Hostinger…), la guía es la misma: solo cambia que ahí se entra como `root` en vez de `ubuntu`.
 
 ## Paso 5. Apuntar el dominio al servidor
 
@@ -81,13 +82,13 @@ La nube debe quedar **gris**: así Caddy puede sacar el certificado HTTPS por su
 Desde PowerShell, dentro de la carpeta del repo `backend--pccoca` (con `development` actualizado):
 
 ```powershell
-scp -r deploy root@IP-DEL-SERVIDOR:/root/
-ssh root@IP-DEL-SERVIDOR
+scp -r deploy ubuntu@IP-DEL-SERVIDOR:~/
+ssh ubuntu@IP-DEL-SERVIDOR
 ```
 
-(La primera vez pregunta si confías en el servidor: escribe `yes`. Si no pegaste la llave en Contabo, te pedirá la contraseña de root.)
+(La primera vez pregunta si confías en el servidor: escribe `yes`. Si no pegaste la llave al comprar, te pedirá la contraseña del usuario `ubuntu` que te dio OVH.)
 
-Si **no** pudiste pegar la llave en Contabo, agrégala ahora (pega tu línea `ssh-ed25519 ...` entre las comillas):
+Si **no** pegaste la llave al comprar, agrégala ahora (pega tu línea `ssh-ed25519 ...` entre las comillas):
 
 ```bash
 mkdir -p ~/.ssh && echo "ssh-ed25519 AAAA... andy-pccoca" >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys
@@ -96,12 +97,12 @@ mkdir -p ~/.ssh && echo "ssh-ed25519 AAAA... andy-pccoca" >> ~/.ssh/authorized_k
 Luego, en el servidor:
 
 ```bash
-bash /root/deploy/instalar-servidor.sh
-cp -r /root/deploy/. /opt/pccoca/ && chmod +x /opt/pccoca/*.sh && chown -R pccoca:pccoca /opt/pccoca
+sudo bash ~/deploy/instalar-servidor.sh
+sudo cp -r ~/deploy/. /opt/pccoca/ && sudo chmod +x /opt/pccoca/*.sh && sudo chown -R pccoca:pccoca /opt/pccoca
 exit
 ```
 
-El script instala Docker, el cortafuegos, el bloqueo de intentos de entrada, las actualizaciones de seguridad automáticas, la hora de Guatemala, el respaldo de las 3:15 a. m. y el usuario `pccoca`. Desde ahora se entra así (ya no como root):
+El script instala Docker, el cortafuegos, el bloqueo de intentos de entrada, las actualizaciones de seguridad automáticas, la hora de Guatemala, 2 GB de memoria de reserva (swap), el respaldo de las 3:15 a. m. y el usuario `pccoca`. Desde ahora se entra así:
 
 ```powershell
 ssh pccoca@IP-DEL-SERVIDOR
@@ -263,7 +264,7 @@ tail -n 30 respaldos/respaldo.log       # cómo fueron los respaldos
 
 ### Si el servidor se pierde, o para mudarse (por ejemplo a Hostinger)
 
-1. Nuevo servidor con **Ubuntu 24.04** (Contabo, Hostinger KVM o cualquier otro).
+1. Nuevo servidor con **Ubuntu 24.04** (OVHcloud, Contabo, Hostinger KVM o cualquier otro).
 2. Pasos **5, 6 y 7** con la IP nueva.
 3. En el servidor nuevo, crea un `.env` mínimo con lo que guardaste fuera:
 

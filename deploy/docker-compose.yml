@@ -48,6 +48,8 @@ services:
     image: ghcr.io/andyortiz2025/pccoca-backend:${VERSION:-latest}
     restart: unless-stopped
     environment:
+      # Memoria fija para Java: el servidor tiene 4 GB para todo (Java, Next, PostgreSQL y Caddy).
+      JAVA_TOOL_OPTIONS: -Xms256m -Xmx768m -XX:+ExitOnOutOfMemoryError
       DB_URL: jdbc:postgresql://postgres:5432/pccoca
       DB_USERNAME: pccoca
       DB_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD en .env}

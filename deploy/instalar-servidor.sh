@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Prepara un servidor nuevo con Ubuntu 24.04 (se corre UNA vez, como root):
+# Prepara un servidor nuevo con Ubuntu 24.04 (se corre UNA vez, con sudo o como root):
 #   Docker, cortafuegos, bloqueo de intentos de entrada, actualizaciones de seguridad automáticas,
 #   hora de Guatemala, el usuario "pccoca" y la carpeta /opt/pccoca.
-# Uso: bash instalar-servidor.sh
+# Uso: sudo bash instalar-servidor.sh
 set -euo pipefail
 
 if [ "$(id -u)" -ne 0 ]; then
@@ -15,6 +15,15 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -y
 apt-get upgrade -y
 apt-get install -y ca-certificates curl gnupg ufw fail2ban unattended-upgrades
+
+echo "==> Memoria de reserva (swap de 2 GB) por si un día se llena la RAM"
+if [ -z "$(swapon --show)" ]; then
+	fallocate -l 2G /swapfile
+	chmod 600 /swapfile
+	mkswap /swapfile
+	swapon /swapfile
+	echo "/swapfile none swap sw 0 0" >> /etc/fstab
+fi
 
 echo "==> Hora de Guatemala (los respaldos corren a las 3:15 a. m.)"
 timedatectl set-timezone America/Guatemala
@@ -50,9 +59,14 @@ if ! id pccoca > /dev/null 2>&1; then
 	adduser --disabled-password --gecos "PC Coca" pccoca
 fi
 usermod -aG sudo,docker pccoca
-if [ -f /root/.ssh/authorized_keys ]; then
+# La llave SSH puede estar en root (Contabo, Hostinger) o en el usuario con el que se entró (OVH: ubuntu).
+LLAVES=""
+for f in "/home/${SUDO_USER:-}/.ssh/authorized_keys" /root/.ssh/authorized_keys; do
+	if [ -s "$f" ]; then LLAVES="$f"; break; fi
+done
+if [ -n "$LLAVES" ]; then
 	install -d -m 700 -o pccoca -g pccoca /home/pccoca/.ssh
-	install -m 600 -o pccoca -g pccoca /root/.ssh/authorized_keys /home/pccoca/.ssh/authorized_keys
+	install -m 600 -o pccoca -g pccoca "$LLAVES" /home/pccoca/.ssh/authorized_keys
 fi
 install -d -o pccoca -g pccoca /opt/pccoca
 
@@ -71,7 +85,7 @@ SSH
 	systemctl reload ssh
 	echo "    Listo: desde ahora se entra con: ssh pccoca@IP-DEL-SERVIDOR"
 else
-	echo "    AVISO: no hay llave SSH en /root/.ssh/authorized_keys; la entrada con contraseña sigue activa."
+	echo "    AVISO: no encontré tu llave SSH; la entrada con contraseña sigue activa."
 	echo "    Sigue el paso de la guía para agregar tu llave y vuelve a correr este script."
 	echo "    Mientras tanto, ponle contraseña al usuario: passwd pccoca"
 fi
