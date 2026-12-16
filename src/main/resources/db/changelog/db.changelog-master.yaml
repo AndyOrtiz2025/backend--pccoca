@@ -1,0 +1,34 @@
+# Un archivo por módulo. Un changeset ya subido NUNCA se edita: se corrige con otro nuevo.
+databaseChangeLog:
+  - include:
+      file: db/changelog/changes/001-base.yaml
+  - include:
+      file: db/changelog/changes/002-usuarios.yaml
+  - include:
+      file: db/changelog/changes/003-productos.yaml
+  - include:
+      file: db/changelog/changes/004-ventas.yaml
+  - include:
+      file: db/changelog/changes/005-compras.yaml
+  - include:
+      file: db/changelog/changes/006-devoluciones.yaml
+  - include:
+      file: db/changelog/changes/007-pendientes.yaml
+  - include:
+      file: db/changelog/changes/008-catalogos.yaml
+  - include:
+      file: db/changelog/changes/009-procesos.yaml
+  - include:
+      file: db/changelog/changes/010-clientes.yaml
+  - include:
+      file: db/changelog/changes/011-comunicacion.yaml
+  - include:
+      file: db/changelog/changes/012-notificaciones.yaml
+  - include:
+      file: db/changelog/changes/013-gastos.yaml
+  - include:
+      file: db/changelog/changes/014-caja.yaml
+  - include:
+      file: db/changelog/changes/015-tramites-de-paola.yaml
+  - include:
+      file: db/changelog/changes/016-pagara-despues.yaml

@@ -1,0 +1,14 @@
+# Trámites que Paola hace por su cuenta (desde su casa o con clientes que la llaman): no pasan por
+# el mostrador. Se guardan como procesos para que cuenten en la caja, los reportes y el dashboard.
+databaseChangeLog:
+  - changeSet:
+      id: 015-01-tramites-de-paola
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              ALTER TABLE proceso ADD COLUMN origen VARCHAR(10) NOT NULL DEFAULT 'mostrador';
+              ALTER TABLE proceso ADD CONSTRAINT ck_proceso_origen CHECK (origen IN ('mostrador', 'paola'));
+              ALTER TABLE proceso ADD COLUMN transferido NUMERIC(12, 2) NOT NULL DEFAULT 0;
+              ALTER TABLE proceso ADD CONSTRAINT ck_proceso_transferido CHECK (transferido >= 0);
+              ALTER TABLE cuadre_caja ADD COLUMN transferencias_sistema NUMERIC(12, 2) NOT NULL DEFAULT 0;

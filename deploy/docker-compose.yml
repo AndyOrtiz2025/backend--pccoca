@@ -1,0 +1,100 @@
+# PC Coca en producción: todo en un solo servidor.
+#   caddy     → la puerta de entrada: HTTPS (candado) automático y gratis para el dominio.
+#   frontend  → lo que ven Paola, Oscar y los empleados (Next.js).
+#   backend   → la lógica y las reglas (Spring Boot). No se ve desde internet.
+#   postgres  → la base de datos. No se ve desde internet.
+# Las claves van en el archivo .env (nunca se sube al repo). Guía completa: GUIA-DESPLIEGUE.md
+name: pccoca
+
+# Los registros de cada servicio se cortan solos para no llenar el disco.
+x-registros: &registros
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMINIO: ${DOMINIO:?Falta DOMINIO en .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+    <<: *registros
+
+  frontend:
+    image: ghcr.io/andyortiz2025/pccoca-frontend:${VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      BACKEND_URL: http://backend:8080
+      USE_MOCKS: "false"
+      APP_ORIGIN: https://${DOMINIO}
+    depends_on:
+      backend:
+        condition: service_healthy
+    <<: *registros
+
+  backend:
+    image: ghcr.io/andyortiz2025/pccoca-backend:${VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      # Memoria fija para Java: el servidor tiene 4 GB para todo (Java, Next, PostgreSQL y Caddy).
+      JAVA_TOOL_OPTIONS: -Xms256m -Xmx768m -XX:+ExitOnOutOfMemoryError
+      DB_URL: jdbc:postgresql://postgres:5432/pccoca
+      DB_USERNAME: pccoca
+      DB_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD en .env}
+      JWT_SECRET: ${JWT_SECRET:?Falta JWT_SECRET en .env}
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?Falta DATA_ENCRYPTION_KEY en .env}
+      APP_ORIGIN: https://${DOMINIO}
+      # Correos del sistema (recuperar contraseña) por Resend.
+      MAIL_HOST: smtp.resend.com
+      MAIL_PORT: "587"
+      MAIL_USERNAME: resend
+      MAIL_PASSWORD: ${RESEND_API_KEY:-}
+      MAIL_FROM: PC Coca <no-responder@${DOMINIO}>
+      # Cuentas de Paola y Oscar la primera vez (si ya existen, no se tocan).
+      PAOLA_CORREO: ${PAOLA_CORREO:-}
+      PAOLA_CONTRASENA_INICIAL: ${PAOLA_CONTRASENA_INICIAL:-}
+      OSCAR_CORREO: ${OSCAR_CORREO:-}
+      OSCAR_CONTRASENA_INICIAL: ${OSCAR_CONTRASENA_INICIAL:-}
+    volumes:
+      - media:/app/data/media
+    depends_on:
+      postgres:
+        condition: service_healthy
+    <<: *registros
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: pccoca
+      POSTGRES_USER: pccoca
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD en .env}
+      TZ: UTC
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pccoca -d pccoca"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    <<: *registros
+
+volumes:
+  caddy_data:
+  caddy_config:
+  # Fotos de productos y archivos de trámites y clientes.
+  media:
+  # La base de datos.
+  pgdata:

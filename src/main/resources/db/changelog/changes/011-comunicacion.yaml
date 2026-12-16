@@ -1,0 +1,115 @@
+# Comentarios del empleado para Paola u Oscar (nunca se borran ni se editan), block de notas y
+# recordatorios de Paola y Oscar (cada quien los suyos).
+databaseChangeLog:
+  - changeSet:
+      id: 011-01-comentario
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              CREATE TABLE comentario (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                para VARCHAR(6) NOT NULL,
+                de_usuario_id UUID NOT NULL,
+                de_usuario VARCHAR(20) NOT NULL,
+                de VARCHAR(60) NOT NULL,
+                mensaje VARCHAR(500) NOT NULL,
+                fecha TIMESTAMPTZ NOT NULL,
+                visto TIMESTAMPTZ,
+                entendido TIMESTAMPTZ,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_comentario PRIMARY KEY (id),
+                CONSTRAINT fk_comentario_usuario FOREIGN KEY (de_usuario_id) REFERENCES usuario (id),
+                CONSTRAINT ck_comentario_para CHECK (para IN ('paola', 'oscar')),
+                CONSTRAINT ck_comentario_entendido CHECK (entendido IS NULL OR visto IS NOT NULL)
+              );
+              CREATE INDEX idx_comentario_para ON comentario (para, fecha);
+              CREATE INDEX idx_comentario_de ON comentario (de_usuario_id, fecha);
+
+  - changeSet:
+      id: 011-02-nota-personal
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              CREATE TABLE nota_personal (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                dueno VARCHAR(6) NOT NULL,
+                titulo VARCHAR(80) NOT NULL,
+                contenido VARCHAR(2000) NOT NULL,
+                editada TIMESTAMPTZ NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_nota_personal PRIMARY KEY (id),
+                CONSTRAINT ck_nota_personal_dueno CHECK (dueno IN ('paola', 'oscar'))
+              );
+              CREATE INDEX idx_nota_personal_dueno ON nota_personal (dueno, editada);
+
+  - changeSet:
+      id: 011-03-recordatorio
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              CREATE TABLE recordatorio (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                dueno VARCHAR(6) NOT NULL,
+                titulo VARCHAR(100) NOT NULL,
+                nota VARCHAR(500),
+                cliente_id UUID,
+                inicio TIMESTAMP NOT NULL,
+                repetir_unidad VARCHAR(8) NOT NULL,
+                repetir_cada INT NOT NULL,
+                insistir_horas INT NOT NULL,
+                vez INT NOT NULL DEFAULT 0,
+                pospuesto_hasta TIMESTAMPTZ,
+                terminado_fecha TIMESTAMPTZ,
+                terminado_motivo VARCHAR(10),
+                ultimo_hecho TIMESTAMPTZ,
+                actualizado TIMESTAMPTZ NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_recordatorio PRIMARY KEY (id),
+                CONSTRAINT fk_recordatorio_cliente FOREIGN KEY (cliente_id) REFERENCES cliente_frecuente (id),
+                CONSTRAINT ck_recordatorio_dueno CHECK (dueno IN ('paola', 'oscar')),
+                CONSTRAINT ck_recordatorio_cliente CHECK (cliente_id IS NULL OR dueno = 'paola'),
+                CONSTRAINT ck_recordatorio_unidad CHECK (repetir_unidad IN ('una_vez', 'dias', 'semanas', 'meses', 'anios')),
+                CONSTRAINT ck_recordatorio_cada CHECK (repetir_cada BETWEEN 1 AND 365),
+                CONSTRAINT ck_recordatorio_insistir CHECK (insistir_horas IN (1, 2, 3, 4, 6, 12, 24)),
+                CONSTRAINT ck_recordatorio_vez CHECK (vez >= 0),
+                CONSTRAINT ck_recordatorio_terminado CHECK ((terminado_fecha IS NULL) = (terminado_motivo IS NULL)
+                  AND (terminado_motivo IS NULL OR terminado_motivo IN ('hecho', 'terminado')))
+              );
+              CREATE INDEX idx_recordatorio_dueno ON recordatorio (dueno, terminado_fecha);
+
+  - changeSet:
+      id: 011-04-comunicacion-desarrollo
+      author: andy
+      context: dev
+      changes:
+        - sql:
+            sql: >
+              INSERT INTO comentario (para, de_usuario_id, de_usuario, de, mensaje, fecha, visto, entendido) VALUES
+                ('paola', (SELECT id FROM usuario WHERE usuario = 'carlos'), 'carlos', 'Carlos',
+                  'Se acabaron los folders tamaño oficio, ¿pedimos más?', '2026-11-27T15:20:00Z', NULL, NULL),
+                ('paola', (SELECT id FROM usuario WHERE usuario = 'ana'), 'ana', 'Ana',
+                  'Varios clientes preguntan por papel de china dorado para diciembre.', '2026-11-28T14:05:00Z', NULL, NULL),
+                ('oscar', (SELECT id FROM usuario WHERE usuario = 'carlos'), 'carlos', 'Carlos',
+                  'La impresora 2 está manchando las hojas.', '2026-11-28T16:40:00Z', NULL, NULL),
+                ('paola', (SELECT id FROM usuario WHERE usuario = 'carlos'), 'carlos', 'Carlos',
+                  'Ya no hay sobres manila.', '2026-11-20T16:00:00Z', '2026-11-20T18:00:00Z', '2026-11-20T18:01:00Z');
+              INSERT INTO nota_personal (dueno, titulo, contenido, editada, created_at) VALUES
+                ('paola', 'Pedidos de diciembre', 'Papel de china dorado y plateado, adornos navideños, más folders oficio.',
+                  '2026-11-25T15:00:00Z', '2026-11-25T15:00:00Z'),
+                ('oscar', 'Repuestos por cotizar', 'Cabezal impresora 2, cargador Lenovo 65W.',
+                  '2026-11-26T15:00:00Z', '2026-11-26T15:00:00Z');
+              INSERT INTO recordatorio (dueno, titulo, nota, cliente_id, inicio, repetir_unidad, repetir_cada,
+                insistir_horas, actualizado, created_at) VALUES
+                ('paola', 'Declaración mensual de Ana Ramírez', 'IVA pequeño contribuyente. Pedirle las facturas del mes.',
+                  (SELECT id FROM cliente_frecuente WHERE nombre_normalizado = 'ana ramirez'), '2026-11-05T08:00', 'meses', 1,
+                  24, '2026-11-01T15:00:00Z', '2026-11-01T15:00:00Z'),
+                ('paola', 'Renovar licencia del antivirus de la caja', NULL, NULL, '2027-03-15T09:00', 'anios', 1,
+                  24, '2026-11-01T15:00:00Z', '2026-11-01T15:00:00Z'),
+                ('oscar', 'Mantenimiento de cámaras de la Municipalidad', 'Limpiar lentes y revisar el DVR.', NULL,
+                  '2026-11-20T10:00', 'dias', 15, 4, '2026-11-01T15:00:00Z', '2026-11-01T15:00:00Z');

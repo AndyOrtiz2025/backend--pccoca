@@ -1,0 +1,44 @@
+# Notificaciones: se calculan de lo que pasa en el sistema. Aquí solo se guarda lo que no se puede
+# calcular después: desde cuándo está agotado un producto o falta abrir/pedir cajas, el último
+# precio programado que entró y qué avisos leyó o eliminó cada usuario.
+databaseChangeLog:
+  - changeSet:
+      id: 012-01-aviso-stock
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              CREATE TABLE aviso_stock (
+                producto_id UUID NOT NULL,
+                tipo VARCHAR(8) NOT NULL,
+                desde TIMESTAMPTZ NOT NULL,
+                CONSTRAINT pk_aviso_stock PRIMARY KEY (producto_id, tipo),
+                CONSTRAINT fk_aviso_stock_producto FOREIGN KEY (producto_id) REFERENCES producto (id),
+                CONSTRAINT ck_aviso_stock_tipo CHECK (tipo IN ('agotado', 'abrir', 'pedir'))
+              );
+
+  - changeSet:
+      id: 012-02-notificacion-estado
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              CREATE TABLE notificacion_estado (
+                usuario_id UUID NOT NULL,
+                notificacion_id VARCHAR(200) NOT NULL,
+                leida_en TIMESTAMPTZ,
+                eliminada_en TIMESTAMPTZ,
+                CONSTRAINT pk_notificacion_estado PRIMARY KEY (usuario_id, notificacion_id),
+                CONSTRAINT fk_notificacion_estado_usuario FOREIGN KEY (usuario_id) REFERENCES usuario (id),
+                CONSTRAINT ck_notificacion_estado CHECK (leida_en IS NOT NULL OR eliminada_en IS NOT NULL)
+              );
+
+  - changeSet:
+      id: 012-03-precio-aplicado
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              ALTER TABLE producto ADD COLUMN precio_aplicado_fecha TIMESTAMPTZ;
+              ALTER TABLE producto ADD COLUMN precio_aplicado NUMERIC(12, 2);
+              ALTER TABLE producto ADD COLUMN precio_aplicado_paquete NUMERIC(12, 2);

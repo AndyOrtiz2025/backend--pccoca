@@ -1,0 +1,219 @@
+# Catálogos de trámites (Paola) y servicios técnicos (Oscar), con el historial de cambios de
+# precio. Precio "pendiente" = monto NULL; rango = monto y precio_max.
+databaseChangeLog:
+
+  - changeSet:
+      id: 008-01-tramites
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              CREATE TABLE modulo_tramite (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                nombre VARCHAR(30) NOT NULL,
+                orden INT NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_modulo_tramite PRIMARY KEY (id)
+              );
+              CREATE TABLE tramite (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                modulo_id UUID NOT NULL,
+                nombre VARCHAR(100) NOT NULL,
+                precio NUMERIC(12,2),
+                precio_max NUMERIC(12,2),
+                nota_precio VARCHAR(160),
+                tarjeta_sat BOOLEAN NOT NULL DEFAULT FALSE,
+                activo BOOLEAN NOT NULL DEFAULT TRUE,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_tramite PRIMARY KEY (id),
+                CONSTRAINT fk_tramite_modulo FOREIGN KEY (modulo_id) REFERENCES modulo_tramite (id),
+                CONSTRAINT ck_tramite_precio CHECK ((precio IS NULL AND precio_max IS NULL)
+                  OR (precio > 0 AND (precio_max IS NULL OR precio_max > precio)))
+              );
+              CREATE INDEX idx_tramite_modulo ON tramite (modulo_id);
+              CREATE TABLE tramite_requisito (
+                tramite_id UUID NOT NULL,
+                orden INT NOT NULL,
+                texto VARCHAR(120) NOT NULL,
+                CONSTRAINT pk_tramite_requisito PRIMARY KEY (tramite_id, orden),
+                CONSTRAINT fk_tramite_requisito_tramite FOREIGN KEY (tramite_id) REFERENCES tramite (id)
+              );
+
+  - changeSet:
+      id: 008-02-servicios
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              CREATE TABLE servicio (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                nombre VARCHAR(100) NOT NULL,
+                descripcion VARCHAR(300),
+                icono VARCHAR(20) NOT NULL,
+                precio NUMERIC(12,2),
+                precio_max NUMERIC(12,2),
+                nota_precio VARCHAR(160),
+                activo BOOLEAN NOT NULL DEFAULT TRUE,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_servicio PRIMARY KEY (id),
+                CONSTRAINT ck_servicio_precio CHECK ((precio IS NULL AND precio_max IS NULL)
+                  OR (precio > 0 AND (precio_max IS NULL OR precio_max > precio)))
+              );
+              CREATE TABLE opcion_servicio (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                servicio_id UUID NOT NULL,
+                orden INT NOT NULL,
+                nombre VARCHAR(40) NOT NULL,
+                precio NUMERIC(12,2) NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_opcion_servicio PRIMARY KEY (id),
+                CONSTRAINT fk_opcion_servicio_servicio FOREIGN KEY (servicio_id) REFERENCES servicio (id),
+                CONSTRAINT ck_opcion_servicio_precio CHECK (precio > 0)
+              );
+              CREATE INDEX idx_opcion_servicio_servicio ON opcion_servicio (servicio_id);
+
+  - changeSet:
+      id: 008-03-cambio-precio
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              CREATE TABLE cambio_precio (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                tramite_id UUID,
+                servicio_id UUID,
+                fecha TIMESTAMPTZ NOT NULL,
+                por VARCHAR(60) NOT NULL,
+                antes_precio NUMERIC(12,2),
+                antes_precio_max NUMERIC(12,2),
+                antes_nota VARCHAR(160),
+                ahora_precio NUMERIC(12,2),
+                ahora_precio_max NUMERIC(12,2),
+                ahora_nota VARCHAR(160),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_cambio_precio PRIMARY KEY (id),
+                CONSTRAINT fk_cambio_precio_tramite FOREIGN KEY (tramite_id) REFERENCES tramite (id),
+                CONSTRAINT fk_cambio_precio_servicio FOREIGN KEY (servicio_id) REFERENCES servicio (id),
+                CONSTRAINT ck_cambio_precio_de CHECK ((tramite_id IS NULL) <> (servicio_id IS NULL))
+              );
+              CREATE INDEX idx_cambio_precio_tramite ON cambio_precio (tramite_id);
+              CREATE INDEX idx_cambio_precio_servicio ON cambio_precio (servicio_id);
+
+  # Catálogo inicial de la documentación (secciones 12 y 13), en todos los ambientes: Paola y
+  # Oscar lo ajustan desde su vista.
+  - changeSet:
+      id: 008-04-catalogo-inicial
+      author: andy
+      changes:
+        - sql:
+            sql: |
+              INSERT INTO modulo_tramite (id, nombre, orden) VALUES ('6dcda03f-dfb4-4d1c-86cb-77014a8bb0f5', 'SAT', 1);
+              INSERT INTO modulo_tramite (id, nombre, orden) VALUES ('38d5eed9-db92-4beb-90ae-d2ca3c42f5d1', 'CGC', 2);
+              INSERT INTO modulo_tramite (id, nombre, orden) VALUES ('31abc8e4-f302-45cb-8d05-b1750e8fd558', 'RENAP', 3);
+              INSERT INTO modulo_tramite (id, nombre, orden) VALUES ('e1184247-1a09-49d3-bbeb-da2e96f95470', 'Otros', 4);
+              INSERT INTO tramite (id, modulo_id, nombre, precio, precio_max, nota_precio, tarjeta_sat, activo) VALUES ('8f0f941e-a9fa-4751-88d8-71d0a5abdb76', '6dcda03f-dfb4-4d1c-86cb-77014a8bb0f5', 'NIT por primera vez', 80.00, NULL, NULL, FALSE, TRUE);
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('8f0f941e-a9fa-4751-88d8-71d0a5abdb76', 0, 'DPI escaneado (ambos lados)');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('8f0f941e-a9fa-4751-88d8-71d0a5abdb76', 1, 'Recibo de luz (NIS)');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('8f0f941e-a9fa-4751-88d8-71d0a5abdb76', 2, 'Correo electrónico');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('8f0f941e-a9fa-4751-88d8-71d0a5abdb76', 3, 'Número de teléfono');
+              INSERT INTO tramite (id, modulo_id, nombre, precio, precio_max, nota_precio, tarjeta_sat, activo) VALUES ('17de9116-3dd2-4955-9710-da5ecbc822e2', '6dcda03f-dfb4-4d1c-86cb-77014a8bb0f5', 'Actualización de NIT', 50.00, NULL, 'Q 35.00 si es solo ratificación', FALSE, TRUE);
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('17de9116-3dd2-4955-9710-da5ecbc822e2', 0, 'Usuario y contraseña de agencia virtual');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('17de9116-3dd2-4955-9710-da5ecbc822e2', 1, 'DPI escaneado (ambos lados)');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('17de9116-3dd2-4955-9710-da5ecbc822e2', 2, 'Recibo de luz (NIS)');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('17de9116-3dd2-4955-9710-da5ecbc822e2', 3, 'Número de teléfono');
+              INSERT INTO tramite (id, modulo_id, nombre, precio, precio_max, nota_precio, tarjeta_sat, activo) VALUES ('f9570242-1d3c-4206-85a0-391009bc28f5', '6dcda03f-dfb4-4d1c-86cb-77014a8bb0f5', 'Recuperación de agencia virtual', 80.00, NULL, 'Q 100.00 con actualización de NIT', TRUE, TRUE);
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('f9570242-1d3c-4206-85a0-391009bc28f5', 0, 'DPI escaneado (ambos lados)');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('f9570242-1d3c-4206-85a0-391009bc28f5', 1, 'Recibo de luz (NIS)');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('f9570242-1d3c-4206-85a0-391009bc28f5', 2, 'Correo electrónico');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('f9570242-1d3c-4206-85a0-391009bc28f5', 3, 'Número de teléfono');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('f9570242-1d3c-4206-85a0-391009bc28f5', 4, 'Video de recuperación');
+              INSERT INTO tramite (id, modulo_id, nombre, precio, precio_max, nota_precio, tarjeta_sat, activo) VALUES ('dac0996e-5551-431f-9194-f65fc68deab4', '6dcda03f-dfb4-4d1c-86cb-77014a8bb0f5', 'Traspaso de vehículos', 1300.00, 1400.00, 'Según vehículo', FALSE, TRUE);
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('dac0996e-5551-431f-9194-f65fc68deab4', 0, 'Agencia virtual de ambas partes');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('dac0996e-5551-431f-9194-f65fc68deab4', 1, 'Vehículos pagados en el año actual');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('dac0996e-5551-431f-9194-f65fc68deab4', 2, 'NITs actualizados');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('dac0996e-5551-431f-9194-f65fc68deab4', 3, 'Placa del vehículo');
+              INSERT INTO tramite (id, modulo_id, nombre, precio, precio_max, nota_precio, tarjeta_sat, activo) VALUES ('f4b021c2-64db-4e8a-a96a-4942132af9f9', '6dcda03f-dfb4-4d1c-86cb-77014a8bb0f5', 'Baja de vehículos', 700.00, 1000.00, 'Según vehículo · trámite de 1 a 15 días', FALSE, TRUE);
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('f4b021c2-64db-4e8a-a96a-4942132af9f9', 0, 'Usuario y contraseña de agencia virtual');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('f4b021c2-64db-4e8a-a96a-4942132af9f9', 1, 'NIT actualizado');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('f4b021c2-64db-4e8a-a96a-4942132af9f9', 2, 'Pago de vehículo al día');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('f4b021c2-64db-4e8a-a96a-4942132af9f9', 3, 'DPI físico');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('f4b021c2-64db-4e8a-a96a-4942132af9f9', 4, 'Número de teléfono');
+              INSERT INTO tramite (id, modulo_id, nombre, precio, precio_max, nota_precio, tarjeta_sat, activo) VALUES ('17825105-35ef-4c3f-8aad-2c0ef59c0c30', '6dcda03f-dfb4-4d1c-86cb-77014a8bb0f5', 'Registro de pequeño contribuyente', NULL, NULL, NULL, FALSE, TRUE);
+              INSERT INTO tramite (id, modulo_id, nombre, precio, precio_max, nota_precio, tarjeta_sat, activo) VALUES ('0f7a6afe-be88-441a-be81-541d970a3bed', '6dcda03f-dfb4-4d1c-86cb-77014a8bb0f5', 'Declaraciones mensuales', 3.00, NULL, NULL, FALSE, TRUE);
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('0f7a6afe-be88-441a-be81-541d970a3bed', 0, 'Número de NIT');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('0f7a6afe-be88-441a-be81-541d970a3bed', 1, 'Mes a cancelar');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('0f7a6afe-be88-441a-be81-541d970a3bed', 2, 'Monto');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('0f7a6afe-be88-441a-be81-541d970a3bed', 3, 'Fecha de nacimiento');
+              INSERT INTO tramite (id, modulo_id, nombre, precio, precio_max, nota_precio, tarjeta_sat, activo) VALUES ('772bfb57-2232-4e64-ac79-bd71ac787d81', '6dcda03f-dfb4-4d1c-86cb-77014a8bb0f5', 'Pago de vehículos', 5.00, NULL, 'Tarjeta de circulación Q 5.00, calcomanía Q 5.00, emplasticado Q 15.00 c/u', FALSE, TRUE);
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('772bfb57-2232-4e64-ac79-bd71ac787d81', 0, 'Usuario y contraseña de agencia virtual');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('772bfb57-2232-4e64-ac79-bd71ac787d81', 1, 'Placa de vehículo');
+              INSERT INTO tramite (id, modulo_id, nombre, precio, precio_max, nota_precio, tarjeta_sat, activo) VALUES ('ff58c10a-32fd-43b0-812f-3d597102130a', '6dcda03f-dfb4-4d1c-86cb-77014a8bb0f5', 'Registro de títulos ante la SAT', NULL, NULL, NULL, FALSE, TRUE);
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('ff58c10a-32fd-43b0-812f-3d597102130a', 0, 'NIT');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('ff58c10a-32fd-43b0-812f-3d597102130a', 1, 'Contraseña');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('ff58c10a-32fd-43b0-812f-3d597102130a', 2, 'Correo y contraseña');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('ff58c10a-32fd-43b0-812f-3d597102130a', 3, 'Teléfono');
+              INSERT INTO tramite (id, modulo_id, nombre, precio, precio_max, nota_precio, tarjeta_sat, activo) VALUES ('4bd26463-44f5-4dce-9091-783b3658c2b2', '6dcda03f-dfb4-4d1c-86cb-77014a8bb0f5', 'Solvencia fiscal', 15.00, NULL, NULL, FALSE, TRUE);
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('4bd26463-44f5-4dce-9091-783b3658c2b2', 0, 'Formulario SAT-8421');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('4bd26463-44f5-4dce-9091-783b3658c2b2', 1, 'Número de NIT');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('4bd26463-44f5-4dce-9091-783b3658c2b2', 2, 'Correo electrónico');
+              INSERT INTO tramite (id, modulo_id, nombre, precio, precio_max, nota_precio, tarjeta_sat, activo) VALUES ('00d0031c-768d-4d48-9cc4-c08ef1c153e8', '38d5eed9-db92-4beb-90ae-d2ca3c42f5d1', 'Creación de cuenta', 80.00, NULL, NULL, FALSE, TRUE);
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('00d0031c-768d-4d48-9cc4-c08ef1c153e8', 0, 'Número de NIT');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('00d0031c-768d-4d48-9cc4-c08ef1c153e8', 1, 'Correo y contraseña');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('00d0031c-768d-4d48-9cc4-c08ef1c153e8', 2, 'DPI físico');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('00d0031c-768d-4d48-9cc4-c08ef1c153e8', 3, 'Toma de foto');
+              INSERT INTO tramite (id, modulo_id, nombre, precio, precio_max, nota_precio, tarjeta_sat, activo) VALUES ('92b9515a-9c72-4a86-a96c-66f37b73e56a', '38d5eed9-db92-4beb-90ae-d2ca3c42f5d1', 'Actualización', 25.00, NULL, NULL, FALSE, TRUE);
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('92b9515a-9c72-4a86-a96c-66f37b73e56a', 0, 'Usuario y contraseña');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('92b9515a-9c72-4a86-a96c-66f37b73e56a', 1, 'Fotografía');
+              INSERT INTO tramite (id, modulo_id, nombre, precio, precio_max, nota_precio, tarjeta_sat, activo) VALUES ('135481df-96f3-4421-aa61-c94e7ff2c79b', '38d5eed9-db92-4beb-90ae-d2ca3c42f5d1', 'Finiquito', 130.00, NULL, NULL, FALSE, TRUE);
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('135481df-96f3-4421-aa61-c94e7ff2c79b', 0, 'Correo y contraseña');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('135481df-96f3-4421-aa61-c94e7ff2c79b', 1, 'NIT');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('135481df-96f3-4421-aa61-c94e7ff2c79b', 2, 'Contraseña');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('135481df-96f3-4421-aa61-c94e7ff2c79b', 3, 'Número de teléfono');
+              INSERT INTO tramite (id, modulo_id, nombre, precio, precio_max, nota_precio, tarjeta_sat, activo) VALUES ('b9f778c8-cf0e-47f9-880d-23454663d0dd', '31abc8e4-f302-45cb-8d05-b1750e8fd558', 'Certificado de nacimiento', 30.00, NULL, NULL, FALSE, TRUE);
+              INSERT INTO tramite (id, modulo_id, nombre, precio, precio_max, nota_precio, tarjeta_sat, activo) VALUES ('4ef71238-f768-4a65-975f-83edd0ffd33b', '31abc8e4-f302-45cb-8d05-b1750e8fd558', 'Certificado de defunción', 30.00, NULL, NULL, FALSE, TRUE);
+              INSERT INTO tramite (id, modulo_id, nombre, precio, precio_max, nota_precio, tarjeta_sat, activo) VALUES ('9351b911-d4c7-4e30-b4a0-88b28a9ce62b', '31abc8e4-f302-45cb-8d05-b1750e8fd558', 'Certificado de matrimonio', 30.00, NULL, NULL, FALSE, TRUE);
+              INSERT INTO tramite (id, modulo_id, nombre, precio, precio_max, nota_precio, tarjeta_sat, activo) VALUES ('04b977e2-fcb6-4968-8525-fa0efaa76d38', 'e1184247-1a09-49d3-bbeb-da2e96f95470', 'Consulta general del empleado', NULL, NULL, 'Hoja de servicio, tiempo de servicio, váucher, catalogación, cédula docente', FALSE, TRUE);
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('04b977e2-fcb6-4968-8525-fa0efaa76d38', 0, 'Número de DPI');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('04b977e2-fcb6-4968-8525-fa0efaa76d38', 1, 'Cuenta bancaria');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('04b977e2-fcb6-4968-8525-fa0efaa76d38', 2, 'Contraseña');
+              INSERT INTO tramite (id, modulo_id, nombre, precio, precio_max, nota_precio, tarjeta_sat, activo) VALUES ('4e724e07-d802-421c-8bd3-3166e9a13436', 'e1184247-1a09-49d3-bbeb-da2e96f95470', 'Actualización de cédula docente', 30.00, NULL, NULL, FALSE, TRUE);
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('4e724e07-d802-421c-8bd3-3166e9a13436', 0, 'DPI');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('4e724e07-d802-421c-8bd3-3166e9a13436', 1, 'Cuenta bancaria');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('4e724e07-d802-421c-8bd3-3166e9a13436', 2, 'Contraseña');
+              INSERT INTO tramite (id, modulo_id, nombre, precio, precio_max, nota_precio, tarjeta_sat, activo) VALUES ('9335a8dd-99cd-4b81-b1aa-0f4ee64f0d07', 'e1184247-1a09-49d3-bbeb-da2e96f95470', 'Cédula docente diversificado', 100.00, NULL, NULL, FALSE, TRUE);
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('9335a8dd-99cd-4b81-b1aa-0f4ee64f0d07', 0, 'Correo y contraseña');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('9335a8dd-99cd-4b81-b1aa-0f4ee64f0d07', 1, 'DPI escaneado (ambos lados)');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('9335a8dd-99cd-4b81-b1aa-0f4ee64f0d07', 2, 'Título escaneado (ambos lados)');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('9335a8dd-99cd-4b81-b1aa-0f4ee64f0d07', 3, 'Teléfono');
+              INSERT INTO tramite (id, modulo_id, nombre, precio, precio_max, nota_precio, tarjeta_sat, activo) VALUES ('4ee7cc96-3cb9-4140-a3a7-9c09626bf6cb', 'e1184247-1a09-49d3-bbeb-da2e96f95470', 'Cédula docente universidad', 200.00, NULL, NULL, FALSE, TRUE);
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('4ee7cc96-3cb9-4140-a3a7-9c09626bf6cb', 0, 'Correo y contraseña');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('4ee7cc96-3cb9-4140-a3a7-9c09626bf6cb', 1, 'DPI escaneado (ambos lados)');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('4ee7cc96-3cb9-4140-a3a7-9c09626bf6cb', 2, 'Título escaneado (ambos lados)');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('4ee7cc96-3cb9-4140-a3a7-9c09626bf6cb', 3, 'Teléfono');
+              INSERT INTO tramite (id, modulo_id, nombre, precio, precio_max, nota_precio, tarjeta_sat, activo) VALUES ('85a445c2-b512-4d43-be84-6fcf4ca88866', 'e1184247-1a09-49d3-bbeb-da2e96f95470', 'Antecedentes penales', 15.00, NULL, NULL, FALSE, TRUE);
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('85a445c2-b512-4d43-be84-6fcf4ca88866', 0, 'Boleta de pago');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('85a445c2-b512-4d43-be84-6fcf4ca88866', 1, 'DPI');
+              INSERT INTO tramite (id, modulo_id, nombre, precio, precio_max, nota_precio, tarjeta_sat, activo) VALUES ('3db62378-9576-4cd9-ac17-6fc181d491bb', 'e1184247-1a09-49d3-bbeb-da2e96f95470', 'Antecedentes policiacos', 15.00, NULL, 'Creación de cuenta Q 10.00', FALSE, TRUE);
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('3db62378-9576-4cd9-ac17-6fc181d491bb', 0, 'Usuario y contraseña de cuenta policial');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('3db62378-9576-4cd9-ac17-6fc181d491bb', 1, 'Boleta de pago');
+              INSERT INTO tramite (id, modulo_id, nombre, precio, precio_max, nota_precio, tarjeta_sat, activo) VALUES ('e944af1b-2848-46e4-a0d3-64686d1c6c52', 'e1184247-1a09-49d3-bbeb-da2e96f95470', 'RENAS', 10.00, NULL, NULL, FALSE, TRUE);
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('e944af1b-2848-46e4-a0d3-64686d1c6c52', 0, 'Escaneo de DPI');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('e944af1b-2848-46e4-a0d3-64686d1c6c52', 1, 'Profesión');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('e944af1b-2848-46e4-a0d3-64686d1c6c52', 2, 'Correo electrónico');
+              INSERT INTO tramite_requisito (tramite_id, orden, texto) VALUES ('e944af1b-2848-46e4-a0d3-64686d1c6c52', 3, 'Número de teléfono');
+              INSERT INTO tramite (id, modulo_id, nombre, precio, precio_max, nota_precio, tarjeta_sat, activo) VALUES ('2b0b8f08-2fbc-4739-9362-9229c79ef912', 'e1184247-1a09-49d3-bbeb-da2e96f95470', 'Sublimado de playeras y vasos', NULL, NULL, NULL, FALSE, TRUE);
+              INSERT INTO tramite (id, modulo_id, nombre, precio, precio_max, nota_precio, tarjeta_sat, activo) VALUES ('00361d35-01e5-46da-ba0d-3d69ddb78d47', 'e1184247-1a09-49d3-bbeb-da2e96f95470', 'Emplasticado de documentos', NULL, NULL, NULL, FALSE, TRUE);
+              INSERT INTO servicio (id, nombre, descripcion, icono, precio, precio_max, nota_precio, activo) VALUES ('f3b610de-55f0-4b2e-bef9-736bbe7c87d8', 'Instalación de cámaras de seguridad', NULL, 'cctv', NULL, NULL, NULL, TRUE);
+              INSERT INTO servicio (id, nombre, descripcion, icono, precio, precio_max, nota_precio, activo) VALUES ('17324059-df15-4bc0-abe2-0733ab157576', 'Mantenimiento de computadoras', NULL, 'monitor-cog', NULL, NULL, NULL, TRUE);
+              INSERT INTO servicio (id, nombre, descripcion, icono, precio, precio_max, nota_precio, activo) VALUES ('2ca29afc-2272-449e-9037-5e59dbcf5f08', 'Instalación de aplicaciones', NULL, 'app-window', NULL, NULL, NULL, TRUE);
+              INSERT INTO servicio (id, nombre, descripcion, icono, precio, precio_max, nota_precio, activo) VALUES ('9f6d3bfd-1898-46b1-a869-28d07a987715', 'Activación de Microsoft Office', 'Licencia por tiempo según la opción que elija el cliente.', 'key-round', 150.00, 250.00, NULL, TRUE);
+              INSERT INTO opcion_servicio (id, servicio_id, orden, nombre, precio) VALUES ('24a0fdbc-40ce-47aa-a8b9-49c4b0a2afaf', '9f6d3bfd-1898-46b1-a869-28d07a987715', 0, '6 meses', 150.00);
+              INSERT INTO opcion_servicio (id, servicio_id, orden, nombre, precio) VALUES ('e7e02b41-0859-49f6-b881-7ba5aee0b48e', '9f6d3bfd-1898-46b1-a869-28d07a987715', 1, '1 año', 250.00);
+              INSERT INTO servicio (id, nombre, descripcion, icono, precio, precio_max, nota_precio, activo) VALUES ('78b1e8d5-9280-4f81-90c2-6e8ed580774f', 'Formateo e instalación de Windows', NULL, 'hard-drive', NULL, NULL, NULL, TRUE);
+              INSERT INTO servicio (id, nombre, descripcion, icono, precio, precio_max, nota_precio, activo) VALUES ('0e253b15-c6b5-416a-8e44-ed4ba5e11957', 'Reparación de impresoras', NULL, 'printer', NULL, NULL, NULL, TRUE);
+              INSERT INTO servicio (id, nombre, descripcion, icono, precio, precio_max, nota_precio, activo) VALUES ('9912c2b4-b640-4883-ac12-dee0a240621b', 'Configuración de router/WiFi', NULL, 'router', NULL, NULL, NULL, TRUE);

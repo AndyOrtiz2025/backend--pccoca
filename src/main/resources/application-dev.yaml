@@ -1,0 +1,32 @@
+# Desarrollo local: base de datos del docker-compose.yml (puerto 5434).
+spring:
+  datasource:
+    password: ${DB_PASSWORD:pccoca}
+  liquibase:
+    contexts: dev
+  # Mailpit del docker-compose.yml: los correos se ven en http://localhost:8026
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1026}
+    properties:
+      mail.smtp.auth: false
+      mail.smtp.starttls.enable: false
+
+pccoca:
+  jwt:
+    # Solo para tu computadora. En producción JWT_SECRET es obligatorio y distinto.
+    secret: ${JWT_SECRET:solo-para-desarrollo-local-pccoca-no-usar-en-produccion}
+  cifrado:
+    # Solo para tu computadora. En producción DATA_ENCRYPTION_KEY es obligatoria y distinta.
+    clave: ${DATA_ENCRYPTION_KEY:ZGVzYXJyb2xsby1sb2NhbC1wY2NvY2Etbm8tdXNhci0=}
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+
+logging:
+  level:
+    gt.pccoca: DEBUG

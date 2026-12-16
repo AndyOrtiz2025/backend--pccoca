@@ -1,0 +1,13 @@
+# Pruebas automáticas. La base la levanta Testcontainers (PostgreSQL 16) en cada corrida.
+spring:
+  liquibase:
+    contexts: test
+  # Las pruebas usan un enviador de correo en memoria (nunca se conecta a un servidor).
+  mail:
+    host: localhost
+    port: 1
+
+logging:
+  level:
+    root: WARN
+    gt.pccoca: INFO

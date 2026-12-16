@@ -1,0 +1,100 @@
+# Configuración común a todos los perfiles. Cada perfil (dev, test, prod) ajusta lo suyo.
+# Los secretos NUNCA van aquí: vienen de variables de entorno (ver .env.example).
+spring:
+  application:
+    name: pccoca-backend
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5434/pccoca}
+    username: ${DB_USERNAME:pccoca}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      # Las tablas las crea Liquibase; Hibernate solo revisa que coincidan.
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          # Todas las fechas se guardan en UTC; "hoy" en Guatemala se calcula en HoraGuatemala.
+          time_zone: UTC
+  jackson:
+    time-zone: UTC
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+    # Los changesets con "context: dev" (datos de prueba) solo corren en el perfil dev.
+    contexts: ${LIQUIBASE_CONTEXTS:prod}
+  servlet:
+    multipart:
+      # Hasta 5 archivos de 5 MB por subida, más los datos del formulario.
+      max-file-size: 5MB
+      max-request-size: 30MB
+  mvc:
+    problemdetails:
+      enabled: false
+  # Correo (recuperar contraseña): Gmail SMTP con contraseña de aplicación.
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
+
+server:
+  port: ${PORT:8080}
+  error:
+    # Nunca trazas, mensajes internos ni nombres de excepciones en las respuestas.
+    include-stacktrace: never
+    include-message: never
+    include-binding-errors: never
+    include-exception: false
+
+management:
+  health:
+    # La salud no depende del correo: si Gmail falla, el sistema sigue funcionando.
+    mail:
+      enabled: false
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+# Documentación de la API: apagada por defecto, solo se enciende en dev.
+springdoc:
+  api-docs:
+    enabled: false
+    path: /api-docs
+  swagger-ui:
+    enabled: false
+
+pccoca:
+  jwt:
+    # Firma de los tokens (HS256), mínimo 32 bytes. Sin ella el backend no arranca.
+    secret: ${JWT_SECRET:}
+    issuer: pccoca
+  # Dirección del frontend, para el enlace de "crear nueva contraseña".
+  app-origin: ${APP_ORIGIN:http://localhost:3000}
+  correo:
+    remitente: ${MAIL_FROM:PC Coca <no-responder@pccoca.local>}
+  # Llave AES-256 (32 bytes en Base64) para la tarjeta SAT y los datos que dicta el cliente.
+  # Sin ella el backend no arranca.
+  cifrado:
+    clave: ${DATA_ENCRYPTION_KEY:}
+  # Cuentas de Paola y Oscar la primera vez que arranca (CuentasIniciales). Si ya existen, no se tocan.
+  inicial:
+    paola:
+      correo: ${PAOLA_CORREO:}
+      contrasena: ${PAOLA_CONTRASENA_INICIAL:}
+    oscar:
+      correo: ${OSCAR_CORREO:}
+      contrasena: ${OSCAR_CONTRASENA_INICIAL:}
+  # Fotos y archivos subidos. En producción: /app/data/media (volumen de Docker "media").
+  media:
+    ruta: ${MEDIA_STORAGE_PATH:./data/media}

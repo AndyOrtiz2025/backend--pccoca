@@ -1,0 +1,83 @@
+# Pendientes (fiado): cuentas de clientes y organizaciones, lo que se llevaron (cargos) y lo que
+# han pagado (abonos y pagos de cargos). El precio de un cargo es el del día en que se lo llevó.
+databaseChangeLog:
+
+  - changeSet:
+      id: 007-01-cuenta
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              CREATE TABLE cuenta (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                nombre VARCHAR(100) NOT NULL,
+                nombre_normalizado VARCHAR(100) NOT NULL,
+                grupo VARCHAR(12) NOT NULL,
+                telefono VARCHAR(9),
+                notas VARCHAR(500),
+                creada TIMESTAMPTZ NOT NULL,
+                activa BOOLEAN NOT NULL DEFAULT TRUE,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_cuenta PRIMARY KEY (id),
+                CONSTRAINT ck_cuenta_grupo CHECK (grupo IN ('organizacion', 'individual'))
+              );
+              CREATE UNIQUE INDEX uk_cuenta_nombre ON cuenta (grupo, nombre_normalizado) WHERE activa;
+
+  - changeSet:
+      id: 007-02-pago-cuenta
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              CREATE TABLE pago_cuenta (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                cuenta_id UUID NOT NULL,
+                fecha TIMESTAMPTZ NOT NULL,
+                tipo VARCHAR(8) NOT NULL,
+                monto NUMERIC(12,2) NOT NULL,
+                nota VARCHAR(200),
+                registrado_por VARCHAR(60) NOT NULL,
+                saldo_despues NUMERIC(12,2) NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_pago_cuenta PRIMARY KEY (id),
+                CONSTRAINT fk_pago_cuenta_cuenta FOREIGN KEY (cuenta_id) REFERENCES cuenta (id),
+                CONSTRAINT ck_pago_cuenta_tipo CHECK (tipo IN ('abono', 'cargos')),
+                CONSTRAINT ck_pago_cuenta_montos CHECK (monto > 0 AND saldo_despues >= 0)
+              );
+              CREATE INDEX idx_pago_cuenta_cuenta ON pago_cuenta (cuenta_id, fecha);
+              CREATE INDEX idx_pago_cuenta_fecha ON pago_cuenta (fecha);
+
+  - changeSet:
+      id: 007-03-cargo
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              CREATE TABLE cargo (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                cuenta_id UUID NOT NULL,
+                fecha TIMESTAMPTZ NOT NULL,
+                producto_id UUID,
+                descripcion VARCHAR(150) NOT NULL,
+                cantidad INT NOT NULL,
+                precio_unitario NUMERIC(12,2) NOT NULL,
+                llevado_por VARCHAR(100),
+                nota VARCHAR(500),
+                registrado_por VARCHAR(60) NOT NULL,
+                pago_id UUID,
+                editado_por VARCHAR(60),
+                editado_fecha TIMESTAMPTZ,
+                costo_unitario NUMERIC(12,2),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_cargo PRIMARY KEY (id),
+                CONSTRAINT fk_cargo_cuenta FOREIGN KEY (cuenta_id) REFERENCES cuenta (id),
+                CONSTRAINT fk_cargo_producto FOREIGN KEY (producto_id) REFERENCES producto (id),
+                CONSTRAINT fk_cargo_pago FOREIGN KEY (pago_id) REFERENCES pago_cuenta (id),
+                CONSTRAINT ck_cargo_montos CHECK (cantidad > 0 AND precio_unitario >= 0),
+                CONSTRAINT ck_cargo_editado CHECK ((editado_por IS NULL) = (editado_fecha IS NULL))
+              );
+              CREATE INDEX idx_cargo_cuenta ON cargo (cuenta_id, fecha);
+              CREATE INDEX idx_cargo_fecha ON cargo (fecha);

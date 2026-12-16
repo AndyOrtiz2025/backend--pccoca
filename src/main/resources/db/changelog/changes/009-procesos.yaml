@@ -1,0 +1,169 @@
+# Entradas (lo que manda el mostrador a Paola u Oscar), procesos (trámites y servicios en
+# trabajo), sus notas, los archivos y el historial. Los datos sensibles van cifrados (AES-GCM).
+databaseChangeLog:
+
+  - changeSet:
+      id: 009-01-entrada
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              CREATE TABLE entrada (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                tipo VARCHAR(8) NOT NULL,
+                fecha TIMESTAMPTZ NOT NULL,
+                usuario_id UUID NOT NULL,
+                enviada_por VARCHAR(60) NOT NULL,
+                cliente_nombre VARCHAR(100) NOT NULL,
+                cliente_telefono VARCHAR(9),
+                notas VARCHAR(500),
+                leida BOOLEAN NOT NULL DEFAULT FALSE,
+                convertida_en UUID,
+                descartada_fecha TIMESTAMPTZ,
+                descartada_por VARCHAR(60),
+                archivado TIMESTAMPTZ,
+                documentos_borrados TIMESTAMPTZ,
+                tramite_id UUID,
+                tramite_nombre VARCHAR(140),
+                pago_estado VARCHAR(10),
+                pago_anticipo NUMERIC(12,2),
+                datos_cliente TEXT,
+                servicio_id UUID,
+                servicio_nombre VARCHAR(100),
+                cobro_total NUMERIC(12,2),
+                cobro_detalle VARCHAR(160),
+                equipo VARCHAR(12),
+                marca_modelo VARCHAR(80),
+                falla VARCHAR(500),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_entrada PRIMARY KEY (id),
+                CONSTRAINT fk_entrada_usuario FOREIGN KEY (usuario_id) REFERENCES usuario (id),
+                CONSTRAINT fk_entrada_tramite FOREIGN KEY (tramite_id) REFERENCES tramite (id),
+                CONSTRAINT fk_entrada_servicio FOREIGN KEY (servicio_id) REFERENCES servicio (id),
+                CONSTRAINT ck_entrada_tipo CHECK (tipo IN ('tramite', 'servicio')),
+                CONSTRAINT ck_entrada_tramite CHECK (tipo <> 'tramite' OR (tramite_id IS NOT NULL AND pago_estado IS NOT NULL)),
+                CONSTRAINT ck_entrada_servicio CHECK (tipo <> 'servicio' OR (equipo IS NOT NULL AND falla IS NOT NULL)),
+                CONSTRAINT ck_entrada_pago CHECK (pago_estado IS NULL OR pago_estado IN ('cancelado', 'pendiente', 'anticipo')),
+                CONSTRAINT ck_entrada_descartada CHECK ((descartada_fecha IS NULL) = (descartada_por IS NULL))
+              );
+              CREATE INDEX idx_entrada_tipo ON entrada (tipo, fecha);
+              CREATE TABLE entrada_documento (
+                entrada_id UUID NOT NULL,
+                orden INT NOT NULL,
+                nombre VARCHAR(120) NOT NULL,
+                entregado BOOLEAN NOT NULL,
+                CONSTRAINT pk_entrada_documento PRIMARY KEY (entrada_id, orden),
+                CONSTRAINT fk_entrada_documento_entrada FOREIGN KEY (entrada_id) REFERENCES entrada (id)
+              );
+              CREATE TABLE entrada_accesorio (
+                entrada_id UUID NOT NULL,
+                orden INT NOT NULL,
+                texto VARCHAR(100) NOT NULL,
+                CONSTRAINT pk_entrada_accesorio PRIMARY KEY (entrada_id, orden),
+                CONSTRAINT fk_entrada_accesorio_entrada FOREIGN KEY (entrada_id) REFERENCES entrada (id)
+              );
+
+  - changeSet:
+      id: 009-02-proceso
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              CREATE TABLE proceso (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                tipo VARCHAR(8) NOT NULL,
+                responsable VARCHAR(6) NOT NULL,
+                entrada_id UUID,
+                cliente_nombre VARCHAR(100) NOT NULL,
+                cliente_telefono VARCHAR(9),
+                fecha_ingreso TIMESTAMPTZ NOT NULL,
+                estado VARCHAR(12) NOT NULL,
+                listo_desde TIMESTAMPTZ,
+                cobro_total NUMERIC(12,2),
+                cobro_anticipo NUMERIC(12,2),
+                cobro_detalle VARCHAR(160),
+                pago_estado VARCHAR(10),
+                pago_anticipo NUMERIC(12,2),
+                entrega_fecha TIMESTAMPTZ,
+                entregado_por VARCHAR(60),
+                archivado TIMESTAMPTZ,
+                tramite_id UUID,
+                tramite_nombre VARCHAR(140),
+                tarjeta_sat TEXT,
+                tarjeta_fecha TIMESTAMPTZ,
+                tarjeta_por VARCHAR(60),
+                equipo VARCHAR(12),
+                marca_modelo VARCHAR(80),
+                falla VARCHAR(500),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_proceso PRIMARY KEY (id),
+                CONSTRAINT fk_proceso_entrada FOREIGN KEY (entrada_id) REFERENCES entrada (id),
+                CONSTRAINT fk_proceso_tramite FOREIGN KEY (tramite_id) REFERENCES tramite (id),
+                CONSTRAINT uk_proceso_entrada UNIQUE (entrada_id),
+                CONSTRAINT ck_proceso_tipo CHECK ((tipo = 'tramite' AND responsable = 'paola')
+                  OR (tipo = 'servicio' AND responsable = 'oscar')),
+                CONSTRAINT ck_proceso_estado CHECK (estado IN ('recibido', 'en_proceso', 'listo', 'entregado')),
+                CONSTRAINT ck_proceso_entrega CHECK ((estado = 'entregado') = (entrega_fecha IS NOT NULL)),
+                CONSTRAINT ck_proceso_cobro CHECK (cobro_total IS NULL OR (cobro_total > 0
+                  AND (cobro_anticipo IS NULL OR cobro_anticipo <= cobro_total)))
+              );
+              CREATE INDEX idx_proceso_responsable ON proceso (responsable, estado);
+              CREATE TABLE proceso_accesorio (
+                proceso_id UUID NOT NULL,
+                orden INT NOT NULL,
+                texto VARCHAR(100) NOT NULL,
+                CONSTRAINT pk_proceso_accesorio PRIMARY KEY (proceso_id, orden),
+                CONSTRAINT fk_proceso_accesorio_proceso FOREIGN KEY (proceso_id) REFERENCES proceso (id)
+              );
+              CREATE TABLE nota_proceso (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                proceso_id UUID NOT NULL,
+                fecha TIMESTAMPTZ NOT NULL,
+                usuario_id UUID NOT NULL,
+                usuario VARCHAR(20) NOT NULL,
+                autor VARCHAR(60) NOT NULL,
+                del_mostrador BOOLEAN NOT NULL,
+                texto VARCHAR(500) NOT NULL,
+                editada TIMESTAMPTZ,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_nota_proceso PRIMARY KEY (id),
+                CONSTRAINT fk_nota_proceso_proceso FOREIGN KEY (proceso_id) REFERENCES proceso (id),
+                CONSTRAINT fk_nota_proceso_usuario FOREIGN KEY (usuario_id) REFERENCES usuario (id)
+              );
+              CREATE INDEX idx_nota_proceso_proceso ON nota_proceso (proceso_id, fecha);
+
+  - changeSet:
+      id: 009-03-archivo
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              CREATE TABLE archivo (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                nombre VARCHAR(120) NOT NULL,
+                tipo VARCHAR(20) NOT NULL,
+                tamano INT NOT NULL,
+                entrada_id UUID,
+                proceso_id UUID,
+                subido TIMESTAMPTZ NOT NULL,
+                por VARCHAR(60) NOT NULL,
+                borrado TIMESTAMPTZ,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_archivo PRIMARY KEY (id),
+                CONSTRAINT fk_archivo_entrada FOREIGN KEY (entrada_id) REFERENCES entrada (id),
+                CONSTRAINT fk_archivo_proceso FOREIGN KEY (proceso_id) REFERENCES proceso (id),
+                CONSTRAINT ck_archivo_de CHECK ((entrada_id IS NULL) <> (proceso_id IS NULL)),
+                CONSTRAINT ck_archivo_tamano CHECK (tamano > 0)
+              );
+              CREATE INDEX idx_archivo_entrada ON archivo (entrada_id);
+              CREATE INDEX idx_archivo_proceso ON archivo (proceso_id);
+              CREATE TABLE historial_vaciado (
+                rol VARCHAR(6) NOT NULL,
+                fecha TIMESTAMPTZ NOT NULL,
+                CONSTRAINT pk_historial_vaciado PRIMARY KEY (rol),
+                CONSTRAINT ck_historial_vaciado_rol CHECK (rol IN ('paola', 'oscar'))
+              );

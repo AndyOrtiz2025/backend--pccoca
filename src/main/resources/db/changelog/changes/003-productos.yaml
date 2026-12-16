@@ -1,0 +1,214 @@
+# Proveedores, productos, lotes, historial de stock (kardex), subcategorías e imágenes.
+databaseChangeLog:
+
+  # Fotos de productos. En la base solo los datos; el archivo va en disco (MEDIA_STORAGE_PATH),
+  # con el UUID como nombre.
+  - changeSet:
+      id: 003-01-imagen
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              CREATE TABLE imagen (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                tipo VARCHAR(20) NOT NULL,
+                tamano INT NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_imagen PRIMARY KEY (id),
+                CONSTRAINT ck_imagen_tipo CHECK (tipo IN ('image/jpeg', 'image/png', 'image/webp')),
+                CONSTRAINT ck_imagen_tamano CHECK (tamano > 0)
+              );
+
+  # Proveedores: nunca se borran, se inactivan. Los lunes = 1 … sábado = 6, domingo = 0.
+  - changeSet:
+      id: 003-02-proveedor
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              CREATE TABLE proveedor (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                nombre VARCHAR(80) NOT NULL,
+                nombre_normalizado VARCHAR(80) NOT NULL,
+                nit VARCHAR(15),
+                contacto VARCHAR(80),
+                telefono VARCHAR(9),
+                correo VARCHAR(120),
+                direccion VARCHAR(160),
+                dias_visita VARCHAR(20),
+                surte VARCHAR(40) NOT NULL,
+                notas VARCHAR(300),
+                activo BOOLEAN NOT NULL DEFAULT TRUE,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_proveedor PRIMARY KEY (id),
+                CONSTRAINT uk_proveedor_nombre UNIQUE (nombre_normalizado)
+              );
+
+  # Subcategorías creadas a mano (las que usan los productos se toman de los productos).
+  - changeSet:
+      id: 003-03-subcategoria
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              CREATE TABLE subcategoria (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                categoria VARCHAR(12) NOT NULL,
+                nombre VARCHAR(60) NOT NULL,
+                nombre_normalizado VARCHAR(60) NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_subcategoria PRIMARY KEY (id),
+                CONSTRAINT ck_subcategoria_categoria CHECK (categoria IN ('libreria', 'tecnologia', 'varios')),
+                CONSTRAINT uk_subcategoria_nombre UNIQUE (categoria, nombre_normalizado)
+              );
+
+  # Productos. Stock simple: stock_disponible. Por caja (unidades_por_paquete no nulo):
+  # stock_paquetes (cerrados) + stock_sueltas (a la venta). Nunca negativo.
+  - changeSet:
+      id: 003-04-producto
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              CREATE TABLE producto (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                codigo VARCHAR(8) NOT NULL,
+                codigo_barras VARCHAR(32) NOT NULL,
+                nombre VARCHAR(120) NOT NULL,
+                descripcion VARCHAR(500),
+                categoria VARCHAR(12) NOT NULL,
+                subcategoria VARCHAR(60),
+                nombre_unidad VARCHAR(20),
+                imagen_id UUID,
+                precio NUMERIC(12,2) NOT NULL,
+                costo NUMERIC(12,2),
+                mayoreo_desde INT,
+                mayoreo_precio NUMERIC(12,2),
+                aplica_consumo_interno BOOLEAN NOT NULL DEFAULT FALSE,
+                unidades_por_paquete INT,
+                nombre_paquete VARCHAR(20),
+                vende_caja BOOLEAN,
+                precio_paquete NUMERIC(12,2),
+                mayoreo_paquete_desde INT,
+                mayoreo_paquete_precio NUMERIC(12,2),
+                costo_paquete NUMERIC(12,2),
+                codigo_barras_paquete VARCHAR(32),
+                stock_disponible INT NOT NULL DEFAULT 0,
+                stock_paquetes INT NOT NULL DEFAULT 0,
+                stock_sueltas INT NOT NULL DEFAULT 0,
+                alerta_bajo INT NOT NULL DEFAULT 7,
+                alerta_medio INT NOT NULL DEFAULT 20,
+                proveedor_id UUID,
+                activo BOOLEAN NOT NULL DEFAULT TRUE,
+                programado_precio NUMERIC(12,2),
+                programado_precio_paquete NUMERIC(12,2),
+                programado_fecha TIMESTAMPTZ,
+                programado_por VARCHAR(60),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_producto PRIMARY KEY (id),
+                CONSTRAINT uk_producto_codigo UNIQUE (codigo),
+                CONSTRAINT fk_producto_imagen FOREIGN KEY (imagen_id) REFERENCES imagen (id),
+                CONSTRAINT fk_producto_proveedor FOREIGN KEY (proveedor_id) REFERENCES proveedor (id),
+                CONSTRAINT ck_producto_categoria CHECK (categoria IN ('libreria', 'tecnologia', 'varios')),
+                CONSTRAINT ck_producto_codigo CHECK (codigo ~ '^(LIB|TEC|VAR)-[0-9]{4}$'),
+                CONSTRAINT ck_producto_precio CHECK (precio > 0),
+                CONSTRAINT ck_producto_costo CHECK (costo IS NULL OR costo >= 0),
+                CONSTRAINT ck_producto_stock_disponible CHECK (stock_disponible >= 0),
+                CONSTRAINT ck_producto_stock_paquetes CHECK (stock_paquetes >= 0),
+                CONSTRAINT ck_producto_stock_sueltas CHECK (stock_sueltas >= 0),
+                CONSTRAINT ck_producto_alerta CHECK (alerta_bajo >= 0 AND alerta_medio > alerta_bajo),
+                CONSTRAINT ck_producto_paquete CHECK (unidades_por_paquete IS NULL OR unidades_por_paquete >= 2),
+                CONSTRAINT ck_producto_consumo_varios CHECK (NOT (aplica_consumo_interno AND categoria = 'varios'))
+              );
+              CREATE UNIQUE INDEX uk_producto_codigo_barras ON producto (upper(codigo_barras));
+              CREATE UNIQUE INDEX uk_producto_codigo_barras_paquete ON producto (upper(codigo_barras_paquete))
+                WHERE codigo_barras_paquete IS NOT NULL;
+              CREATE INDEX idx_producto_categoria ON producto (categoria);
+              CREATE INDEX idx_producto_proveedor ON producto (proveedor_id);
+
+  # Unidades de compras anteriores a otro costo, las más viejas primero (orden 0).
+  - changeSet:
+      id: 003-05-lote
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              CREATE TABLE lote (
+                producto_id UUID NOT NULL,
+                orden INT NOT NULL,
+                unidades INT NOT NULL,
+                costo NUMERIC(12,2) NOT NULL,
+                CONSTRAINT pk_lote PRIMARY KEY (producto_id, orden),
+                CONSTRAINT fk_lote_producto FOREIGN KEY (producto_id) REFERENCES producto (id),
+                CONSTRAINT ck_lote_unidades CHECK (unidades > 0),
+                CONSTRAINT ck_lote_costo CHECK (costo >= 0)
+              );
+
+  # Historial de stock (kardex): cada movimiento con cómo quedó el stock después. Lo escriben
+  # las mermas y las cajas abiertas ahora; después las ventas, fiados, compras y devoluciones.
+  - changeSet:
+      id: 003-06-movimiento-inventario
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              CREATE TABLE movimiento_inventario (
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                producto_id UUID NOT NULL,
+                fecha TIMESTAMPTZ NOT NULL,
+                tipo VARCHAR(16) NOT NULL,
+                detalle VARCHAR(200),
+                presentacion VARCHAR(8) NOT NULL,
+                cantidad INT NOT NULL,
+                cambio_unidades INT NOT NULL,
+                cambio_paquetes INT NOT NULL,
+                despues_unidades INT NOT NULL,
+                despues_paquetes INT NOT NULL,
+                costo_unitario NUMERIC(12,2),
+                usuario_id UUID NOT NULL,
+                registrado_por VARCHAR(60) NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT pk_movimiento_inventario PRIMARY KEY (id),
+                CONSTRAINT fk_movimiento_inventario_producto FOREIGN KEY (producto_id) REFERENCES producto (id),
+                CONSTRAINT fk_movimiento_inventario_usuario FOREIGN KEY (usuario_id) REFERENCES usuario (id),
+                CONSTRAINT ck_movimiento_inventario_tipo CHECK (tipo IN ('venta', 'fiado', 'compra', 'merma',
+                  'consumo_interno', 'abrir_paquete', 'reposicion', 'devolucion', 'cambio')),
+                CONSTRAINT ck_movimiento_inventario_presentacion CHECK (presentacion IN ('unidad', 'paquete')),
+                CONSTRAINT ck_movimiento_inventario_cantidad CHECK (cantidad > 0)
+              );
+              CREATE INDEX idx_movimiento_inventario_producto ON movimiento_inventario (producto_id, fecha DESC);
+              CREATE INDEX idx_movimiento_inventario_tipo_fecha ON movimiento_inventario (tipo, fecha);
+
+  # Datos de prueba (solo en desarrollo) para probar las pantallas: dos proveedores y productos
+  # de cada categoría, simples y por caja.
+  - changeSet:
+      id: 003-07-productos-desarrollo
+      author: andy
+      context: dev
+      changes:
+        - sql:
+            sql: >
+              INSERT INTO proveedor (nombre, nombre_normalizado, nit, contacto, telefono, dias_visita, surte) VALUES
+                ('Importadora Xela', 'importadora xela', '4492019-2', 'Don Julio', '7765-4321', '2,5', 'libreria,varios'),
+                ('TecnoHue', 'tecnohue', NULL, 'Ing. Méndez', '5512-9988', '3', 'tecnologia');
+              INSERT INTO producto (codigo, codigo_barras, nombre, categoria, subcategoria, precio, costo,
+                mayoreo_desde, mayoreo_precio, aplica_consumo_interno, stock_disponible, proveedor_id) VALUES
+                ('LIB-0001', 'LIB-0001', 'Cuaderno espiral 100 hojas', 'libreria', 'Cuadernos', 12.00, 7.50, 6, 10.50,
+                  FALSE, 40, (SELECT id FROM proveedor WHERE nombre = 'Importadora Xela')),
+                ('LIB-0002', 'LIB-0002', 'Resma papel bond carta', 'libreria', 'Papel', 45.00, 33.00, NULL, NULL,
+                  TRUE, 6, (SELECT id FROM proveedor WHERE nombre = 'Importadora Xela')),
+                ('VAR-0001', 'VAR-0001', 'Pila AA', 'varios', NULL, 5.00, 2.75, NULL, NULL, FALSE, 0, NULL),
+                ('TEC-0001', 'TEC-0001', 'Memoria USB 32 GB', 'tecnologia', 'Almacenamiento', 65.00, 42.00, NULL, NULL,
+                  FALSE, 12, (SELECT id FROM proveedor WHERE nombre = 'TecnoHue'));
+              INSERT INTO producto (codigo, codigo_barras, nombre, categoria, subcategoria, precio, costo,
+                aplica_consumo_interno, unidades_por_paquete, nombre_paquete, vende_caja, precio_paquete,
+                costo_paquete, codigo_barras_paquete, stock_paquetes, stock_sueltas, proveedor_id) VALUES
+                ('LIB-0003', 'LIB-0003', 'Lápiz Mongol No. 2', 'libreria', 'Escritura', 2.00, 1.50, FALSE, 12, 'Caja',
+                  TRUE, 22.00, 18.00, 'LIB-0003-P', 5, 9, (SELECT id FROM proveedor WHERE nombre = 'Importadora Xela')),
+                ('LIB-0004', 'LIB-0004', 'Resistol 110 g', 'libreria', 'Pegamentos', 9.00, 6.00, TRUE, 24, 'Caja',
+                  FALSE, 0, 144.00, NULL, 2, 3, (SELECT id FROM proveedor WHERE nombre = 'Importadora Xela'));

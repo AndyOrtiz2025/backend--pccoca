@@ -1,0 +1,102 @@
+# Base del sistema: correlativos de documentos e idempotencia.
+databaseChangeLog:
+
+  # Correlativos visibles al usuario (comprobante 000001, devolución D-000001, pedido P-0001).
+  # Salen de aquí con UPDATE ... RETURNING dentro de la misma transacción de la operación:
+  # si la operación falla, el número no se gasta. No se usan secuencias de PostgreSQL.
+  - changeSet:
+      id: 001-01-contador-documento
+      author: andy
+      changes:
+        - createTable:
+            tableName: contador_documento
+            columns:
+              - column:
+                  name: clave
+                  type: VARCHAR(30)
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_contador_documento
+              - column:
+                  name: ultimo
+                  type: BIGINT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: TIMESTAMPTZ
+                  defaultValueComputed: now()
+                  constraints:
+                    nullable: false
+        - sql:
+            sql: ALTER TABLE contador_documento ADD CONSTRAINT ck_contador_documento_ultimo CHECK (ultimo >= 0)
+        - insert:
+            tableName: contador_documento
+            columns:
+              - column: { name: clave, value: comprobante }
+        - insert:
+            tableName: contador_documento
+            columns:
+              - column: { name: clave, value: devolucion }
+        - insert:
+            tableName: contador_documento
+            columns:
+              - column: { name: clave, value: pedido }
+
+  # Idempotency-Key: no registrar dos veces la misma venta, compra, devolución, abono o pago.
+  # Se guarda en la misma transacción que la operación. La llave foránea a usuario se agrega
+  # en el changeset de usuarios (PR 2).
+  - changeSet:
+      id: 001-02-idempotencia
+      author: andy
+      changes:
+        - createTable:
+            tableName: idempotencia
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  defaultValueComputed: gen_random_uuid()
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_idempotencia
+              - column:
+                  name: usuario_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+              - column:
+                  name: operacion
+                  type: VARCHAR(60)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: clave
+                  type: VARCHAR(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: hash_datos
+                  type: VARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: respuesta
+                  type: JSONB
+              - column:
+                  name: created_at
+                  type: TIMESTAMPTZ
+                  defaultValueComputed: now()
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: idempotencia
+            columnNames: usuario_id, operacion, clave
+            constraintName: uk_idempotencia_usuario_operacion_clave
+        - createIndex:
+            tableName: idempotencia
+            indexName: idx_idempotencia_created_at
+            columns:
+              - column:
+                  name: created_at
