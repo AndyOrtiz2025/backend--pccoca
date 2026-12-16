@@ -1,0 +1,27 @@
+# Caddy saca y renueva solo el certificado HTTPS de Let's Encrypt para el dominio.
+{$DOMINIO} {
+	encode zstd gzip
+
+	# Hasta 10 archivos de 5 MB por subida, con margen.
+	request_body {
+		max_size 60MB
+	}
+
+	header -Server
+
+	# Para el monitor (UptimeRobot): responde {"status":"UP"} si el backend y la base de datos están bien.
+	handle /salud {
+		rewrite * /actuator/health
+		reverse_proxy backend:8080
+	}
+
+	# Todo lo demás va al frontend. El backend nunca se ve desde internet.
+	handle {
+		reverse_proxy frontend:3000
+	}
+}
+
+# www.pccoca.com lleva a pccoca.com
+www.{$DOMINIO} {
+	redir https://{$DOMINIO}{uri} permanent
+}

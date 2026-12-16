@@ -1,0 +1,100 @@
+name: Imagen Docker
+
+# Arma la imagen del backend y prueba que arranca con PostgreSQL de verdad.
+# - En cada PR: solo la arma y la prueba (no publica nada).
+# - Al llegar algo a main: además la publica en GitHub Packages (ghcr.io), y el servidor la
+#   descarga con deploy/actualizar.sh.
+on:
+  pull_request:
+    branches: [development, main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGEN: ghcr.io/andyortiz2025/pccoca-backend
+
+jobs:
+  imagen:
+    name: Imagen Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Armar la imagen
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: pccoca-backend:prueba
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # Arranca la imagen como en el servidor: con PostgreSQL, perfil prod y las cuentas iniciales.
+      - name: Probar que arranca
+        run: |
+          docker network create prueba
+          docker run -d --name db --network prueba -e POSTGRES_DB=pccoca -e POSTGRES_USER=pccoca \
+            -e POSTGRES_PASSWORD=prueba postgres:16-alpine
+          docker run -d --name api --network prueba -p 8080:8080 \
+            -e DB_URL=jdbc:postgresql://db:5432/pccoca -e DB_USERNAME=pccoca -e DB_PASSWORD=prueba \
+            -e JWT_SECRET="$(openssl rand -base64 48)" -e DATA_ENCRYPTION_KEY="$(openssl rand -base64 32)" \
+            -e APP_ORIGIN=https://pccoca.com \
+            -e PAOLA_CONTRASENA_INICIAL=Prueba2026 -e OSCAR_CONTRASENA_INICIAL=Prueba2026 \
+            pccoca-backend:prueba
+          for i in $(seq 1 60); do
+            if curl -fs http://localhost:8080/actuator/health | grep -q '"UP"'; then break; fi
+            sleep 3
+          done
+          curl -fs http://localhost:8080/actuator/health | grep -q '"UP"'
+          curl -fs -X POST http://localhost:8080/api/v1/auth/login -H 'Content-Type: application/json' \
+            -d '{"perfil":"paola","usuario":"paola","password":"Prueba2026"}' | grep -q '"token"'
+          echo "El backend arrancó y Paola puede entrar."
+
+      - name: Registro del backend si algo falló
+        if: failure()
+        run: docker logs api || true
+
+      - name: Entrar a GitHub Packages
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publicar la imagen
+        if: github.event_name != 'pull_request'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGEN }}:latest
+            ${{ env.IMAGEN }}:${{ github.sha }}
+          cache-from: type=gha
+
+  servidor:
+    name: Archivos del servidor
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      # Revisa que los scripts no tengan errores comunes.
+      - run: shellcheck -S warning deploy/*.sh
+      # Revisa el docker-compose.yml y el Caddyfile con un .env de ejemplo.
+      - name: Revisar docker-compose.yml y Caddyfile
+        working-directory: deploy
+        run: |
+          cp .env.example .env
+          sed -i -e 's/^DB_PASSWORD=.*/DB_PASSWORD=x/' -e 's/^JWT_SECRET=.*/JWT_SECRET=x/' \
+            -e 's/^DATA_ENCRYPTION_KEY=.*/DATA_ENCRYPTION_KEY=x/' .env
+          docker compose config -q
+          docker run --rm -e DOMINIO=pccoca.com -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile

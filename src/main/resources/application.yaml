@@ -87,6 +87,14 @@ pccoca:
   # Sin ella el backend no arranca.
   cifrado:
     clave: ${DATA_ENCRYPTION_KEY:}
+  # Cuentas de Paola y Oscar la primera vez que arranca (CuentasIniciales). Si ya existen, no se tocan.
+  inicial:
+    paola:
+      correo: ${PAOLA_CORREO:}
+      contrasena: ${PAOLA_CONTRASENA_INICIAL:}
+    oscar:
+      correo: ${OSCAR_CORREO:}
+      contrasena: ${OSCAR_CONTRASENA_INICIAL:}
   # Fotos y archivos subidos. En producción: /app/data/media (volumen de Docker "media").
   media:
     ruta: ${MEDIA_STORAGE_PATH:./data/media}
