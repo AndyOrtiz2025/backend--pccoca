@@ -147,7 +147,7 @@ public class StockService {
 		}
 		int alCostoActual = p.unidadesTotales() - p.unidadesAnteriores();
 		if (alCostoActual > 0) {
-			p.getLotes().add(new Lote(alCostoActual, p.getCosto()));
+			p.agregarLote(new Lote(alCostoActual, p.getCosto()));
 		}
 	}
 
@@ -188,7 +188,7 @@ public class StockService {
 	 */
 	static BigDecimal consumirLotes(Producto p, int unidades) {
 		int deLotes = Math.min(unidades, p.unidadesAnteriores());
-		BigDecimal costoLotes = quitarDeLotes(p.getLotes(), deLotes);
+		BigDecimal costoLotes = quitarDeLotes(p, deLotes);
 		int resto = unidades - deLotes;
 		BigDecimal costo = p.getCosto();
 		if (deLotes > 0) {
@@ -205,7 +205,7 @@ public class StockService {
 	public static void recortarLotes(Producto p) {
 		int sobran = p.unidadesAnteriores() - p.unidadesTotales();
 		if (sobran > 0) {
-			quitarDeLotes(p.getLotes(), sobran);
+			quitarDeLotes(p, sobran);
 		}
 	}
 
@@ -228,11 +228,11 @@ public class StockService {
 	}
 
 	/** Quita unidades de los lotes (los más viejos primero). Devuelve lo que costaron. */
-	private static BigDecimal quitarDeLotes(List<Lote> lotes, int unidades) {
+	private static BigDecimal quitarDeLotes(Producto p, int unidades) {
 		int falta = unidades;
 		BigDecimal costo = BigDecimal.ZERO;
 		List<Lote> quedan = new ArrayList<>();
-		for (Lote l : lotes) {
+		for (Lote l : p.getLotes()) {
 			int toma = Math.min(l.getUnidades(), falta);
 			costo = costo.add(l.getCosto().multiply(BigDecimal.valueOf(toma)));
 			falta -= toma;
@@ -240,8 +240,7 @@ public class StockService {
 				quedan.add(new Lote(l.getUnidades() - toma, l.getCosto()));
 			}
 		}
-		lotes.clear();
-		lotes.addAll(quedan);
+		p.reemplazarLotes(quedan);
 		return costo;
 	}
 

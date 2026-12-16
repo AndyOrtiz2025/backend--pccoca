@@ -119,7 +119,9 @@ public class VentaService {
 				: new Comprobante(contadores.siguienteNumero(TipoDocumento.COMPROBANTE), ahora, yo.id(), yo.usuario(),
 						yo.nombre());
 		for (Linea l : lineas) {
-			String detalle = l.tipo() == TipoLinea.VENTA ? "Comprobante " + comprobante.getNumero() : l.motivo();
+			// Hay comprobante solo si hay líneas de venta.
+			boolean esVenta = comprobante != null && l.tipo() == TipoLinea.VENTA;
+			String detalle = esVenta ? "Comprobante " + comprobante.getNumero() : l.motivo();
 			BigDecimal costoSalida;
 			try {
 				costoSalida = stock.sacar(l.producto(), l.presentacion(), l.cantidad(), l.tipo().movimiento(), detalle,
@@ -127,7 +129,7 @@ public class VentaService {
 			} catch (BusinessException e) {
 				throw new BusinessException(e.getStatus(), e.getCode(), l.producto().getNombre() + ": " + e.getMessage());
 			}
-			if (l.tipo() == TipoLinea.VENTA) {
+			if (esVenta) {
 				Producto p = l.producto();
 				comprobante.agregar(new LineaComprobante(ReglasVenta.copia(p, l.presentacion(), l.cantidad(),
 						l.precio().unitario(), l.subtotal()), costoSalida));

@@ -459,7 +459,17 @@ public class Producto extends BaseEntity {
 		this.programadoPor = por;
 	}
 
+	/** Copia de solo lectura: los lotes se cambian con {@link #agregarLote} y {@link #reemplazarLotes}. */
 	public List<Lote> getLotes() {
-		return lotes;
+		return List.copyOf(lotes);
+	}
+
+	public void agregarLote(Lote lote) {
+		lotes.add(lote);
+	}
+
+	public void reemplazarLotes(List<Lote> nuevos) {
+		lotes.clear();
+		lotes.addAll(nuevos);
 	}
 }
