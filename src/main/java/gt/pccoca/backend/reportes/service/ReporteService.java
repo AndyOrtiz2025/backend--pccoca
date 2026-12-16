@@ -50,6 +50,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -235,8 +236,11 @@ public class ReporteService {
 		List<Proceso> entregados = procesos.findByTipoAndEntregaFechaGreaterThanEqualAndEntregaFechaLessThan(
 				ctx.paola() ? Entrada.TRAMITE : Entrada.SERVICIO, desde, hasta).stream()
 				.filter(p -> p.getCobroTotal() != null).toList();
+		// Lo cobrado al entregar, más lo que pagaron este mes de lo que quedó en Pendientes.
 		Reporte.Servicios servicios = new Reporte.Servicios(ctx.paola() ? "Trámites" : "Servicios técnicos",
-				suma(entregados.stream().map(Proceso::getCobroTotal).toList()), entregados.size());
+				Dinero.redondear(suma(entregados.stream().map(Proceso::cobradoAlEntregar).toList())
+						.add(cobrado.deProcesos())),
+				entregados.size());
 
 		List<UUID> suyos = ctx.todos.stream().filter(ctx::mio).map(Producto::getId).toList();
 		List<Reporte.GastoItem> items = gastos.delMes(ctx.dueno, mes.toString());
@@ -384,19 +388,31 @@ public class ReporteService {
 	// ─── 3. Pendientes: cuentan cuando se pagan (lo que se cobró este mes) ───
 
 	/** Lo cobrado de Pendientes que le toca, y de eso lo de cargos sin producto (impresiones…), que es de Paola. */
-	private record Cobrado(BigDecimal total, BigDecimal libre) {
+	private record Cobrado(BigDecimal total, BigDecimal libre, BigDecimal deProcesos) {
 	}
 
 	private Cobrado cobros(Contexto ctx, Cuenta cuenta, Instant desde, Instant hasta) {
 		List<Cargo> todos = cargos.findAll();
 		Map<UUID, Cargo> porId = todos.stream().collect(Collectors.toMap(Cargo::getId, Function.identity()));
+		Map<UUID, String> responsable = procesos.findAllById(todos.stream().map(Cargo::getProcesoId)
+				.filter(Objects::nonNull).collect(Collectors.toSet())).stream()
+				.collect(Collectors.toMap(Proceso::getId, Proceso::getResponsable));
+		String dueno = ctx.paola() ? "paola" : "oscar";
 		BigDecimal libre = BigDecimal.ZERO;
+		BigDecimal deProcesos = BigDecimal.ZERO;
 		BigDecimal total = BigDecimal.ZERO;
 		for (CobrosDeCargos.Cobro cobro : CobrosDeCargos.calcular(todos, pagos.findAll())) {
 			if (cobro.fecha().isBefore(desde) || !cobro.fecha().isBefore(hasta)) {
 				continue;
 			}
 			Cargo c = porId.get(cobro.cargoId());
+			// Lo que quedó debiendo de un trámite o servicio: cuenta como trámite o servicio de su dueño.
+			if (c.getProcesoId() != null) {
+				if (dueno.equals(responsable.get(c.getProcesoId()))) {
+					deProcesos = deProcesos.add(cobro.monto());
+				}
+				continue;
+			}
 			Producto p = c.getProductoId() == null ? null : ctx.porId.get(c.getProductoId());
 			if (p == null) {
 				if (ctx.paola()) {
@@ -428,7 +444,8 @@ public class ReporteService {
 				cuenta.conMovimiento.add(p.getId());
 			}
 		}
-		return new Cobrado(Dinero.redondear(total.add(libre)), Dinero.redondear(libre));
+		return new Cobrado(Dinero.redondear(total.add(libre).add(deProcesos)), Dinero.redondear(libre),
+				Dinero.redondear(deProcesos));
 	}
 
 	// ─── Mermas (a precio de venta, sección 15.4), reclamos y compras ───

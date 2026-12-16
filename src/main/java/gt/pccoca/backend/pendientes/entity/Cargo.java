@@ -59,6 +59,10 @@ public class Cargo extends BaseEntity {
 	@Column(name = "costo_unitario", precision = 12, scale = 2)
 	private BigDecimal costoUnitario;
 
+	/** Lo que quedó debiendo de un trámite o servicio entregado. */
+	@Column(name = "proceso_id", updatable = false)
+	private UUID procesoId;
+
 	protected Cargo() {
 	}
 
@@ -84,6 +88,14 @@ public class Cargo extends BaseEntity {
 
 	public void pagado(UUID pagoId) {
 		this.pagoId = pagoId;
+	}
+
+	public UUID getProcesoId() {
+		return procesoId;
+	}
+
+	public void setProcesoId(UUID procesoId) {
+		this.procesoId = procesoId;
 	}
 
 	public void setCostoUnitario(BigDecimal costoUnitario) {

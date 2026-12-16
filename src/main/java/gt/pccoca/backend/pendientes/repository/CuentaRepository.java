@@ -18,6 +18,8 @@ public interface CuentaRepository extends JpaRepository<Cuenta, UUID> {
 
 	boolean existsByGrupoAndNombreNormalizadoAndActivaTrue(String grupo, String nombreNormalizado);
 
+	Optional<Cuenta> findFirstByNombreNormalizadoAndActivaTrue(String nombreNormalizado);
+
 	boolean existsByGrupoAndNombreNormalizadoAndActivaTrueAndIdNot(String grupo, String nombreNormalizado, UUID id);
 
 	/** Bloqueada: dos pagos o cargos a la vez sobre la misma cuenta no se pisan. */

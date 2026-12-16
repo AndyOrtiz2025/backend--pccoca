@@ -1,0 +1,14 @@
+# Trámites y servicios que se entregan y el cliente paga después: lo que falta se carga a su cuenta
+# de Pendientes. La caja y el reporte cuentan lo que entró al entregar y lo demás cuando lo pague.
+databaseChangeLog:
+  - changeSet:
+      id: 016-01-pagara-despues
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              ALTER TABLE proceso ADD COLUMN fiado NUMERIC(12, 2) NOT NULL DEFAULT 0;
+              ALTER TABLE proceso ADD CONSTRAINT ck_proceso_fiado CHECK (fiado >= 0);
+              ALTER TABLE cargo ADD COLUMN proceso_id UUID;
+              ALTER TABLE cargo ADD CONSTRAINT fk_cargo_proceso FOREIGN KEY (proceso_id) REFERENCES proceso (id);
+              CREATE INDEX idx_cargo_proceso ON cargo (proceso_id);

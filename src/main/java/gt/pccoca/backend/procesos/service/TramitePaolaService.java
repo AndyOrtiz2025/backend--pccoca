@@ -6,6 +6,7 @@ import gt.pccoca.backend.catalogos.repository.TramiteRepository;
 import gt.pccoca.backend.procesos.dto.ClienteDto;
 import gt.pccoca.backend.procesos.dto.ProcesoResponse;
 import gt.pccoca.backend.procesos.dto.TramitePaolaRequest;
+import gt.pccoca.backend.procesos.entity.NotaProceso;
 import gt.pccoca.backend.procesos.entity.Proceso;
 import gt.pccoca.backend.procesos.repository.ArchivoRepository;
 import gt.pccoca.backend.procesos.repository.NotaProcesoRepository;
@@ -107,7 +108,12 @@ public class TramitePaolaService {
 				TRANSFERENCIA.equals(medio) ? anticipo : BigDecimal.ZERO);
 		ProcesoService.aplicarCobro(p, monto, detalle);
 		p.cambiarEstado(Proceso.LISTO, ahora);
-		return vista.proceso(procesos.save(p), yo);
+		Proceso guardado = procesos.save(p);
+		if (Boolean.TRUE.equals(d.pagaraDespues())) {
+			notas.save(new NotaProceso(guardado.getId(), ahora, yo.id(), yo.usuario(), yo.nombre(), false,
+					"El cliente pagará después: al entregarlo, elige \"Pagará después\""));
+		}
+		return vista.proceso(guardado, yo);
 	}
 
 	/** Quita uno que Paola registró como ya entregado (si se equivocó en el cierre). */

@@ -112,4 +112,59 @@ class TramitePaolaTest extends PruebaApi {
 		mvc.perform(conJson(entrar("oscar"), post(RUTA), cuerpo)).andExpect(status().isForbidden());
 		mvc.perform(conJson(carlos, post(RUTA), cuerpo)).andExpect(status().isForbidden());
 	}
+
+	// ─── Pagará después: lo que falta va a Pendientes ───
+
+	@Test
+	void entregarYQueLoDemasLoPagueDespues() throws Exception {
+		String id = crear("""
+				{"cliente":{"nombre":"Juan Pérez"},"nombre":"Actualización de NIT","monto":100,"modo":"mostrador",
+				"anticipo":30,"medioAnticipo":"caja","pagaraDespues":true}
+				""");
+		mvc.perform(con(carlos, get("/api/v1/procesos")))
+				.andExpect(jsonPath("$[0].notas[0].texto").value("El cliente pagará después: al entregarlo, elige \"Pagará después\""));
+		// Paga Q 20 ahora; quedan Q 50 en Pendientes, en una cuenta nueva con su nombre.
+		mvc.perform(conJson(carlos, post("/api/v1/procesos/" + id + "/entregar"),
+				"{\"pagaraDespues\":true,\"pagaAhora\":20,\"nuevaCuenta\":\"Juan Pérez\"}"))
+				.andExpect(status().isNoContent());
+		String cuenta = leer(mvc.perform(con(carlos, get("/api/v1/cuentas")))).get(0).get("cuenta").get("id").asString();
+		mvc.perform(con(carlos, get("/api/v1/cuentas/" + cuenta)))
+				.andExpect(jsonPath("$.cargos[0].descripcion").value("Trámite: Actualización de NIT"))
+				.andExpect(jsonPath("$.cargos[0].precioUnitario").value(50.0));
+		// La caja cuenta solo lo que entró al entregar (30 que dejó + 20 de hoy).
+		mvc.perform(con(paola, get(DIA))).andExpect(jsonPath("$.sistema.tramites").value(50.0));
+		mvc.perform(con(paola, get("/api/v1/dashboard")))
+				.andExpect(jsonPath("$.resumen.entregados[0].cobrado").value(50.0))
+				.andExpect(jsonPath("$.resumen.entregados[0].fiado").value(50.0));
+		String mes = HOY.toString().substring(0, 7);
+		mvc.perform(con(paola, get("/api/v1/reportes/" + mes))).andExpect(jsonPath("$.servicios.monto").value(50.0));
+
+		// Cuando paga, entra a la caja como abono y al reporte como trámite (una sola vez).
+		mvc.perform(conJson(carlos, post("/api/v1/cuentas/" + cuenta + "/abonos"), "{\"monto\":50}")
+				.header("Idempotency-Key", "abono-tramite-1")).andExpect(status().isOk());
+		mvc.perform(con(paola, get(DIA))).andExpect(jsonPath("$.sistema.tramites").value(50.0))
+				.andExpect(jsonPath("$.sistema.abonos").value(50.0));
+		mvc.perform(con(paola, get("/api/v1/reportes/" + mes))).andExpect(jsonPath("$.servicios.monto").value(100.0));
+	}
+
+	@Test
+	void pagaraDespuesUsaLaCuentaQueYaTieneYRevisaLoQuePaga() throws Exception {
+		String cuenta = leer(mvc.perform(conJson(carlos, post("/api/v1/cuentas"),
+				"{\"nombre\":\"Rosa López\",\"grupo\":\"individual\"}"))).get("id").asString();
+		String id = crear("{\"nombre\":\"RTU\",\"monto\":40,\"modo\":\"mostrador\"}");
+		String ruta = "/api/v1/procesos/" + id + "/entregar";
+		mvc.perform(conJson(carlos, post(ruta), "{\"pagaraDespues\":true,\"pagaAhora\":40,\"cuentaId\":\"" + cuenta + "\"}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Si paga todo ahora, elige Pagó todo"));
+		mvc.perform(conJson(carlos, post(ruta), "{\"pagaraDespues\":true}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Elige o escribe el cliente de Pendientes"));
+		// "rosa lopez" sin tilde: usa la cuenta que ya existe.
+		mvc.perform(conJson(carlos, post(ruta), "{\"pagaraDespues\":true,\"nuevaCuenta\":\"rosa lopez\"}"))
+				.andExpect(status().isNoContent());
+		mvc.perform(con(carlos, get("/api/v1/cuentas"))).andExpect(jsonPath("$.length()").value(1));
+		mvc.perform(con(carlos, get("/api/v1/cuentas/" + cuenta)))
+				.andExpect(jsonPath("$.cargos[0].precioUnitario").value(40.0));
+		mvc.perform(con(paola, get(DIA))).andExpect(jsonPath("$.sistema.tramites").value(0.0));
+	}
 }
