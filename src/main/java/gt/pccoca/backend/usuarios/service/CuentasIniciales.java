@@ -11,7 +11,6 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Crea las cuentas de Paola y Oscar la primera vez que el sistema arranca en producción, con las
@@ -51,7 +50,6 @@ public class CuentasIniciales implements ApplicationRunner {
 	}
 
 	/** true si la creó. Una contraseña que no cumple las reglas detiene el arranque con el motivo. */
-	@Transactional
 	public boolean crear(Rol rol, String usuario, String nombre, String correo, String contrasena) {
 		if (contrasena == null || contrasena.isEmpty() || usuarios.existsByRol(rol) || usuarios.existsByUsuario(usuario)) {
 			return false;
