@@ -462,7 +462,10 @@ public class PendienteService {
 	}
 
 	private static Datos revisar(CuentaRequest d) {
-		String nombre = d == null || d.nombre() == null ? "" : d.nombre().strip().replaceAll("\\s+", " ");
+		if (d == null) {
+			throw invalido("Escribe el nombre");
+		}
+		String nombre = d.nombre() == null ? "" : d.nombre().strip().replaceAll("\\s+", " ");
 		if (nombre.length() < 2) {
 			throw invalido("Escribe el nombre");
 		}

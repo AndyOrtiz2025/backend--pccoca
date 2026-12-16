@@ -422,7 +422,12 @@ public class DevolucionService {
 		if (!NUMERO.matcher(limpio).matches()) {
 			return Optional.empty();
 		}
-		long n = Long.parseLong(limpio);
+		long n;
+		try {
+			n = Long.parseLong(limpio);
+		} catch (NumberFormatException e) {
+			return Optional.empty();
+		}
 		return n > 0 ? Optional.of(TipoDocumento.COMPROBANTE.formatear(n)) : Optional.empty();
 	}
 
