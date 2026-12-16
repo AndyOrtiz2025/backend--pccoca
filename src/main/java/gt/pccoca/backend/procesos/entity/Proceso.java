@@ -85,6 +85,10 @@ public class Proceso extends BaseEntity {
 	@Column(nullable = false, updatable = false, precision = 12, scale = 2)
 	private BigDecimal transferido = BigDecimal.ZERO;
 
+	/** Lo que quedó debiendo al entregarlo: se cargó a su cuenta de Pendientes. */
+	@Column(nullable = false, precision = 12, scale = 2)
+	private BigDecimal fiado = BigDecimal.ZERO;
+
 	// ─── Trámite ───
 
 	@Column(name = "tramite_id", updatable = false)
@@ -190,6 +194,20 @@ public class Proceso extends BaseEntity {
 		this.listoDesde = null;
 		this.entregaFecha = fecha;
 		this.entregadoPor = por;
+	}
+
+	/** Lo que falta se carga a Pendientes: la caja solo cuenta lo que entró al entregar. */
+	public void fiar(BigDecimal monto) {
+		this.fiado = monto;
+	}
+
+	/** Lo cobrado al entregarlo (sin lo que quedó en Pendientes). */
+	public BigDecimal cobradoAlEntregar() {
+		return cobroTotal == null ? null : cobroTotal.subtract(fiado);
+	}
+
+	public BigDecimal getFiado() {
+		return fiado;
 	}
 
 	public void tarjeta(String cifrada, Instant fecha, String por) {

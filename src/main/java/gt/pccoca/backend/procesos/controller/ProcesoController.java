@@ -4,6 +4,7 @@ import gt.pccoca.backend.procesos.dto.ArchivoResponse;
 import gt.pccoca.backend.procesos.dto.EntradaResponse;
 import gt.pccoca.backend.procesos.dto.EntradaServicioRequest;
 import gt.pccoca.backend.procesos.dto.EntradaTramiteRequest;
+import gt.pccoca.backend.procesos.dto.EntregaRequest;
 import gt.pccoca.backend.procesos.dto.HistorialResponse;
 import gt.pccoca.backend.procesos.dto.ProcesoRequest;
 import gt.pccoca.backend.procesos.dto.ProcesoResponse;
@@ -131,8 +132,9 @@ public class ProcesoController {
 
 	@PostMapping("/procesos/{id}/entregar")
 	@PreAuthorize(EMPLEADO)
-	public ResponseEntity<Void> entregar(@AuthenticationPrincipal UsuarioActual yo, @PathVariable UUID id) {
-		procesos.entregar(yo, id);
+	public ResponseEntity<Void> entregar(@AuthenticationPrincipal UsuarioActual yo, @PathVariable UUID id,
+			@RequestBody(required = false) EntregaRequest datos) {
+		procesos.entregar(yo, id, datos);
 		return ResponseEntity.noContent().build();
 	}
 

@@ -30,3 +30,5 @@ databaseChangeLog:
       file: db/changelog/changes/014-caja.yaml
   - include:
       file: db/changelog/changes/015-tramites-de-paola.yaml
+  - include:
+      file: db/changelog/changes/016-pagara-despues.yaml

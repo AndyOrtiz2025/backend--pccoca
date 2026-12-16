@@ -182,8 +182,9 @@ public class CajaService {
 			}
 			LocalDate dia = HoraGuatemala.diaDe(p.getEntregaFecha());
 			// Lo pagado por transferencia (trámites de Paola) cuenta como ingreso pero no está en la caja.
+			// Lo que quedó debiendo se cargó a Pendientes: entra a la caja como abono cuando lo pague.
 			movs.add(new Movimiento(dia, p.getEntregadoPor(), p.esTramite() ? Tipo.TRAMITES : Tipo.SERVICIOS,
-					p.getCobroTotal(), p.getTransferido()));
+					p.cobradoAlEntregar(), p.getTransferido()));
 			if (p.esDePaola() && p.getEntregaFecha().equals(p.getFechaIngreso())) {
 				dePaola.add(new DePaolaDia(dia, new Caja.DePaola(p.getId(), p.getTramiteNombre(),
 						p.getClienteNombre(), p.getCobroTotal(), p.getTransferido().signum() > 0

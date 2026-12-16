@@ -310,8 +310,8 @@ public class PanelService {
 				.filter(p -> p.getResponsable().equals(rol.valor()))
 				.sorted(Comparator.comparing(Proceso::getEntregaFecha))
 				.map(p -> new Panel.Entregado(p.getId(), p.getClienteNombre(), nombreDe(p),
-						p.getCobroTotal() == null ? BigDecimal.ZERO : p.getCobroTotal(), p.getEntregadoPor(),
-						p.getEntregaFecha()))
+						p.getCobroTotal() == null ? BigDecimal.ZERO : p.cobradoAlEntregar(), p.getEntregadoPor(),
+						p.getEntregaFecha(), p.getFiado().signum() > 0 ? p.getFiado() : null))
 				.toList();
 	}
 

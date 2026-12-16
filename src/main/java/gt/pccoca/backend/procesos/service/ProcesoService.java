@@ -5,7 +5,9 @@ import static gt.pccoca.backend.procesos.service.ReglasProceso.invalido;
 
 import gt.pccoca.backend.catalogos.entity.Tramite;
 import gt.pccoca.backend.catalogos.repository.TramiteRepository;
+import gt.pccoca.backend.pendientes.service.PendienteService;
 import gt.pccoca.backend.procesos.dto.ArchivoResponse;
+import gt.pccoca.backend.procesos.dto.EntregaRequest;
 import gt.pccoca.backend.procesos.dto.HistorialResponse;
 import gt.pccoca.backend.procesos.dto.ProcesoResponse;
 import gt.pccoca.backend.procesos.dto.TarjetaSatDto;
@@ -19,8 +21,10 @@ import gt.pccoca.backend.procesos.repository.EntradaRepository;
 import gt.pccoca.backend.procesos.repository.HistorialVaciadoRepository;
 import gt.pccoca.backend.procesos.repository.NotaProcesoRepository;
 import gt.pccoca.backend.procesos.repository.ProcesoRepository;
+import gt.pccoca.backend.shared.Textos;
 import gt.pccoca.backend.shared.exception.BusinessException;
 import gt.pccoca.backend.shared.media.MediaStorageService;
+import gt.pccoca.backend.shared.money.Dinero;
 import gt.pccoca.backend.shared.security.Rol;
 import gt.pccoca.backend.shared.security.UsuarioActual;
 import gt.pccoca.backend.shared.time.HoraGuatemala;
@@ -63,10 +67,11 @@ public class ProcesoService {
 	private final MediaStorageService media;
 	private final VistaProceso vista;
 	private final HoraGuatemala hora;
+	private final PendienteService pendientes;
 
 	public ProcesoService(ProcesoRepository procesos, EntradaRepository entradas, NotaProcesoRepository notas,
 			ArchivoRepository archivos, TramiteRepository tramites, HistorialVaciadoRepository vaciados,
-			MediaStorageService media, VistaProceso vista, HoraGuatemala hora) {
+			MediaStorageService media, VistaProceso vista, HoraGuatemala hora, PendienteService pendientes) {
 		this.procesos = procesos;
 		this.entradas = entradas;
 		this.notas = notas;
@@ -76,6 +81,7 @@ public class ProcesoService {
 		this.media = media;
 		this.vista = vista;
 		this.hora = hora;
+		this.pendientes = pendientes;
 	}
 
 	/** Un archivo listo para descargar (clase y no record: lleva un arreglo de bytes). */
@@ -257,13 +263,47 @@ public class ProcesoService {
 
 	/** Solo si está "Listo para entregar". Desde ahí sale de Seguimiento. */
 	@Transactional
-	public void entregar(UsuarioActual yo, UUID id) {
+	public void entregar(UsuarioActual yo, UUID id, EntregaRequest d) {
 		Proceso p = procesos.findConBloqueo(id)
 				.orElseThrow(() -> conflicto("Ese trámite o servicio ya no está en seguimiento"));
 		if (!Proceso.LISTO.equals(p.getEstado())) {
 			throw conflicto("Solo se puede entregar cuando está Listo para entregar");
 		}
+		if (d != null && Boolean.TRUE.equals(d.pagaraDespues())) {
+			fiar(yo, p, d);
+		}
 		p.entregar(hora.ahora(), yo.nombre());
+	}
+
+	/** Paga una parte (o nada) y lo que falta se carga a su cuenta de Pendientes. */
+	private void fiar(UsuarioActual yo, Proceso p, EntregaRequest d) {
+		if (p.getCobroTotal() == null) {
+			throw conflicto("Todavía no tiene precio: primero hay que decir cuánto cobrar");
+		}
+		BigDecimal yaDejo = p.getCobroAnticipo() == null ? BigDecimal.ZERO : p.getCobroAnticipo();
+		BigDecimal falta = p.getCobroTotal().subtract(yaDejo);
+		if (falta.signum() <= 0) {
+			throw conflicto("Ya está pagado completo");
+		}
+		BigDecimal paga = d.pagaAhora() == null ? BigDecimal.ZERO : d.pagaAhora();
+		if (paga.signum() < 0 || paga.stripTrailingZeros().scale() > 2) {
+			throw invalido("Revisa cuánto paga ahora");
+		}
+		if (paga.compareTo(falta) >= 0) {
+			throw invalido("Si paga todo ahora, elige Pagó todo");
+		}
+		UUID cuenta = d.cuentaId();
+		if (cuenta == null) {
+			if (d.nuevaCuenta() == null || d.nuevaCuenta().strip().length() < 2) {
+				throw invalido("Elige o escribe el cliente de Pendientes");
+			}
+			cuenta = pendientes.cuentaParaCliente(d.nuevaCuenta(), d.telefono());
+		}
+		BigDecimal resto = Dinero.redondear(falta.subtract(paga));
+		String que = p.esTramite() ? "Trámite: " + p.getTramiteNombre()
+				: "Servicio: " + Textos.limpiar(p.getEquipo() + " " + (p.getMarcaModelo() == null ? "" : p.getMarcaModelo()));
+		pendientes.cargoDeProceso(yo, cuenta, que, resto, p.getId());
+		p.fiar(resto);
 	}
 
 	// ─── Archivos para entregar ───

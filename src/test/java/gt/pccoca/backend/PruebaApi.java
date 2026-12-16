@@ -82,6 +82,7 @@ public abstract class PruebaApi extends PruebaIntegracion {
 		jdbc.update("DELETE FROM contrasena_cliente");
 		jdbc.update("DELETE FROM dato_cliente");
 		jdbc.update("DELETE FROM cliente_frecuente");
+		jdbc.update("DELETE FROM cargo WHERE proceso_id IS NOT NULL");
 		jdbc.update("DELETE FROM nota_proceso");
 		jdbc.update("DELETE FROM proceso_accesorio");
 		jdbc.update("DELETE FROM proceso");

@@ -61,10 +61,13 @@ public final class Panel {
 	public record Movimiento(String nombre, int cantidad, String motivo, String registradoPor) {
 	}
 
-	/** Trámite (Paola) o servicio técnico (Oscar) entregado ese día, con lo que se cobró. */
+	/**
+	 * Trámite (Paola) o servicio técnico (Oscar) entregado ese día, con lo que se cobró al entregar y,
+	 * si quedó debiendo, lo que se cargó a Pendientes ({@code fiado}).
+	 */
 	@JsonInclude(JsonInclude.Include.NON_NULL)
 	public record Entregado(UUID id, String cliente, String nombre, BigDecimal cobrado, String entregadoPor,
-			Instant fecha) {
+			Instant fecha, BigDecimal fiado) {
 	}
 
 	/** Resumen de un día, solo con las líneas de quien lo ve. */

@@ -193,6 +193,31 @@ public class PendienteService {
 		c.desactivar();
 	}
 
+	// ─── Trámites y servicios que se pagan después ───
+
+	/** La cuenta del cliente: la que ya tiene con ese nombre (sin importar tildes) o una nueva. */
+	@Transactional
+	public UUID cuentaParaCliente(String nombre, String telefono) {
+		String limpio = nombre == null ? "" : Textos.limpiar(nombre);
+		return cuentas.findFirstByNombreNormalizadoAndActivaTrue(Textos.normalizar(limpio)).map(Cuenta::getId)
+				.orElseGet(() -> crear(new CuentaRequest(limpio, Cuenta.INDIVIDUAL, telefono, null)).id());
+	}
+
+	/** Lo que quedó debiendo de un trámite o servicio entregado, como cargo de su cuenta. */
+	@Transactional
+	public void cargoDeProceso(UsuarioActual yo, UUID cuentaId, String descripcion, BigDecimal monto,
+			UUID procesoId) {
+		Cuenta cuenta = bloqueada(cuentaId);
+		if (!cuenta.isActiva()) {
+			throw cuentaNoExiste();
+		}
+		Cargo cargo = new Cargo(cuenta.getId(), hora.ahora(), null, yo.nombre());
+		cargo.datos(descripcion.length() > 150 ? descripcion.substring(0, 150) : descripcion, 1,
+				Dinero.redondear(monto), null, null);
+		cargo.setProcesoId(procesoId);
+		cargos.save(cargo);
+	}
+
 	// ─── Cargos ───
 
 	/** De producto: precio de hoy (con mayoreo), descuenta stock y guarda su costo por lotes. */
