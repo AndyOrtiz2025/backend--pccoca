@@ -45,7 +45,7 @@ jobs:
           -Dsonar.projectKey=AndyOrtiz2025_backend--pccoca
 
       # Si algo falla, los reportes de las pruebas se descargan desde la corrida.
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v6
         if: failure()
         with:
           name: reportes-pruebas

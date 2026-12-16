@@ -237,7 +237,7 @@ class ProcesoTest extends PruebaApi {
 		mvc.perform(con(carlos, get("/api/v1/procesos"))).andExpect(jsonPath("$").isEmpty());
 		// El día de la entrega: en el resumen del día de Paola y en el cuadre de caja (con su cantidad).
 		mvc.perform(con(paola, get("/api/v1/dashboard")))
-				.andExpect(jsonPath("$.resumen.entregados[0].nombre").value("NIT por primera vez"))
+				.andExpect(jsonPath("$.resumen.entregados[0].nombre").value("SAT · NIT por primera vez"))
 				.andExpect(jsonPath("$.resumen.entregados[0].cobrado").value(80.0))
 				.andExpect(jsonPath("$.resumen.entregados[0].entregadoPor").value("Carlos"));
 		mvc.perform(con(oscar, get("/api/v1/dashboard"))).andExpect(jsonPath("$.resumen.entregados").isEmpty());
