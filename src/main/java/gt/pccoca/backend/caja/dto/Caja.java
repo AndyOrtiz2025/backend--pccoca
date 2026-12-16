@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 /** Lo que muestra el cuadre de caja (como src/types/caja.ts del front). */
 public final class Caja {
@@ -12,8 +13,17 @@ public final class Caja {
 	}
 
 	/** Lo que el sistema registró ese día, separado por de dónde vino. */
+	/**
+	 * Lo registrado en el sistema. {@code transferencias}: parte que se pagó por transferencia (trámites
+	 * de Paola): cuenta como ingreso, pero no está en la caja.
+	 */
 	public record Sistema(BigDecimal ventasPaola, BigDecimal ventasOscar, BigDecimal tramites, BigDecimal servicios,
-			BigDecimal abonos, BigDecimal devoluciones, BigDecimal total, Cantidades cantidades) {
+			BigDecimal abonos, BigDecimal devoluciones, BigDecimal total, BigDecimal transferencias,
+			Cantidades cantidades) {
+	}
+
+	/** Trámite que Paola hizo por su cuenta y registró ya entregado; {@code medio}: "caja" o "transferencia". */
+	public record DePaola(UUID id, String nombre, String cliente, BigDecimal monto, String medio) {
 	}
 
 	/** Cuántas ventas, trámites y servicios entregados, abonos y diferencias hubo. */
@@ -43,7 +53,7 @@ public final class Caja {
 	/** El día. {@code fondoSugerido}: con cuánto dijo Paola que abriría hoy en el último cierre. */
 	@JsonInclude(JsonInclude.Include.NON_NULL)
 	public record Dia(String dia, Sistema sistema, List<Empleado> porEmpleado, List<Salida> salidas,
-			BigDecimal totalSalidas, BigDecimal fondoSugerido, Cuadre cuadre) {
+			BigDecimal totalSalidas, BigDecimal fondoSugerido, Cuadre cuadre, List<DePaola> dePaola) {
 	}
 
 	/**

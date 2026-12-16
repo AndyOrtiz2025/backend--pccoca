@@ -53,6 +53,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class CajaService {
 
 	private static final int DIAS_ATRAS = 400;
+	private static final String CAJA = "caja";
+	private static final String TRANSFERENCIA = "transferencia";
 	private static final BigDecimal MAXIMO = new BigDecimal("1000000");
 
 	private final ComprobanteRepository comprobantes;
@@ -82,7 +84,15 @@ public class CajaService {
 	}
 
 	/** Un ingreso registrado en el sistema: qué día, quién lo cobró, de qué y cuánto. */
-	record Movimiento(LocalDate dia, String empleado, Tipo tipo, BigDecimal monto) {
+	record Movimiento(LocalDate dia, String empleado, Tipo tipo, BigDecimal monto, BigDecimal transferido) {
+
+		Movimiento(LocalDate dia, String empleado, Tipo tipo, BigDecimal monto) {
+			this(dia, empleado, tipo, monto, BigDecimal.ZERO);
+		}
+	}
+
+	/** Un trámite que Paola registró como ya entregado (lo hizo por su cuenta), del día. */
+	private record DePaolaDia(LocalDate dia, Caja.DePaola dato) {
 	}
 
 	private record Salida(LocalDate dia, String concepto, BigDecimal monto, String registradoPor) {
@@ -94,7 +104,8 @@ public class CajaService {
 	}
 
 	/** Todo lo de un rango de días, cargado una sola vez. */
-	private record Rango(List<Movimiento> movimientos, List<Salida> salidas, Map<LocalDate, Guardado> cuadres) {
+	private record Rango(List<Movimiento> movimientos, List<Salida> salidas, Map<LocalDate, Guardado> cuadres,
+			List<DePaolaDia> dePaola) {
 	}
 
 	private Rango cargar(LocalDate desde, LocalDate hasta) {
@@ -108,7 +119,8 @@ public class CajaService {
 						d.getDiferencia()));
 			}
 		}
-		tramitesYServicios(inicio, fin, movs);
+		List<DePaolaDia> dePaola = new ArrayList<>();
+		tramitesYServicios(inicio, fin, movs, dePaola);
 		for (PagoCuenta p : pagos.findByFechaGreaterThanEqualAndFechaLessThan(inicio, fin)) {
 			movs.add(new Movimiento(HoraGuatemala.diaDe(p.getFecha()), p.getRegistradoPor(), Tipo.ABONOS, p.getMonto()));
 		}
@@ -120,16 +132,17 @@ public class CajaService {
 		Map<LocalDate, Guardado> cuadres = new HashMap<>();
 		jdbc.query("SELECT * FROM cuadre_caja WHERE dia BETWEEN ? AND ?", rs -> {
 			LocalDate dia = rs.getDate("dia").toLocalDate();
+			BigDecimal fueraDeCaja = rs.getBigDecimal("transferencias").add(rs.getBigDecimal("transferencias_sistema"));
 			BigDecimal esperado = esperado(rs.getBigDecimal("fondo"), rs.getBigDecimal("sistema"),
-					rs.getBigDecimal("salidas"), rs.getBigDecimal("transferencias"));
+					rs.getBigDecimal("salidas"), fueraDeCaja);
 			cuadres.put(dia, new Guardado(dia, rs.getBigDecimal("fondo"), rs.getBigDecimal("contado"),
 					rs.getBigDecimal("transferencias"), rs.getBigDecimal("apertura_manana"), esperado,
 					rs.getBigDecimal("diferencia"), rs.getString("nota"), rs.getString("cuadrado_por"),
 					rs.getTimestamp("fecha").toInstant(),
 					Dinero.redondear(rs.getBigDecimal("contado").subtract(rs.getBigDecimal("fondo"))
-							.add(rs.getBigDecimal("transferencias")).add(rs.getBigDecimal("salidas")))));
+							.add(fueraDeCaja).add(rs.getBigDecimal("salidas")))));
 		}, Date.valueOf(desde), Date.valueOf(hasta));
-		return new Rango(movs, salidas, cuadres);
+		return new Rango(movs, salidas, cuadres, dePaola);
 	}
 
 	/** Cada venta se reparte entre Paola y Oscar según de quién es cada producto. */
@@ -162,11 +175,19 @@ public class CajaService {
 	 * Trámites y servicios cuentan el día que se entregan, con todo lo cobrado (decidido por Andy:
 	 * lo que dejan al recibir un trámite se guarda aparte por si hay que devolverlo).
 	 */
-	private void tramitesYServicios(Instant inicio, Instant fin, List<Movimiento> movs) {
+	private void tramitesYServicios(Instant inicio, Instant fin, List<Movimiento> movs, List<DePaolaDia> dePaola) {
 		for (Proceso p : procesos.findByEntregaFechaGreaterThanEqualAndEntregaFechaLessThan(inicio, fin)) {
-			if (p.getCobroTotal() != null) {
-				movs.add(new Movimiento(HoraGuatemala.diaDe(p.getEntregaFecha()), p.getEntregadoPor(),
-						p.esTramite() ? Tipo.TRAMITES : Tipo.SERVICIOS, p.getCobroTotal()));
+			if (p.getCobroTotal() == null) {
+				continue;
+			}
+			LocalDate dia = HoraGuatemala.diaDe(p.getEntregaFecha());
+			// Lo pagado por transferencia (trámites de Paola) cuenta como ingreso pero no está en la caja.
+			movs.add(new Movimiento(dia, p.getEntregadoPor(), p.esTramite() ? Tipo.TRAMITES : Tipo.SERVICIOS,
+					p.getCobroTotal(), p.getTransferido()));
+			if (p.esDePaola() && p.getEntregaFecha().equals(p.getFechaIngreso())) {
+				dePaola.add(new DePaolaDia(dia, new Caja.DePaola(p.getId(), p.getTramiteNombre(),
+						p.getClienteNombre(), p.getCobroTotal(), p.getTransferido().signum() > 0
+								? TRANSFERENCIA : CAJA)));
 			}
 		}
 	}
@@ -195,6 +216,7 @@ public class CajaService {
 		return new Caja.Sistema(deTipo(movs, Tipo.VENTAS_PAOLA), deTipo(movs, Tipo.VENTAS_OSCAR),
 				deTipo(movs, Tipo.TRAMITES), deTipo(movs, Tipo.SERVICIOS), deTipo(movs, Tipo.ABONOS),
 				deTipo(movs, Tipo.DEVOLUCIONES), suma(movs.stream().map(Movimiento::monto).toList()),
+				suma(movs.stream().map(Movimiento::transferido).toList()),
 				new Caja.Cantidades(cuantos(movs, Tipo.VENTAS_PAOLA), cuantos(movs, Tipo.VENTAS_OSCAR),
 						cuantos(movs, Tipo.TRAMITES), cuantos(movs, Tipo.SERVICIOS), cuantos(movs, Tipo.ABONOS),
 						cuantos(movs, Tipo.DEVOLUCIONES)));
@@ -222,7 +244,8 @@ public class CajaService {
 				: new Caja.Cuadre(g.fondo(), g.contado(), g.transferencias(), g.aperturaManana(), g.esperado(),
 						g.diferencia(), g.nota(), g.por(), g.fecha());
 		return new Caja.Dia(dia.toString(), sistema(movs), porEmpleado(movs), salidas,
-				suma(salidas.stream().map(Caja.Salida::monto).toList()), aperturaSugerida(dia), cuadre);
+				suma(salidas.stream().map(Caja.Salida::monto).toList()), aperturaSugerida(dia), cuadre,
+				r.dePaola().stream().filter(x -> x.dia().equals(dia)).map(DePaolaDia::dato).toList());
 	}
 
 	/** Con cuánto dijo Paola que abriría en el último cierre antes de este día (si no dijo, con lo que abrió). */
@@ -302,17 +325,20 @@ public class CajaService {
 			throw invalido("Máximo 300 caracteres");
 		}
 		Caja.Dia actual = armarDia(fecha, cargar(fecha, fecha));
-		BigDecimal esperado = esperado(fondo, actual.sistema().total(), actual.totalSalidas(), transferencias);
+		BigDecimal sistemaFuera = actual.sistema().transferencias();
+		BigDecimal esperado = esperado(fondo, actual.sistema().total(), actual.totalSalidas(),
+				transferencias.add(sistemaFuera));
 		BigDecimal diferencia = Dinero.redondear(contado.subtract(esperado));
 		jdbc.update("""
-				INSERT INTO cuadre_caja (dia, fondo, contado, transferencias, apertura_manana, sistema, salidas,
-				  diferencia, nota, cuadrado_por, fecha)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				INSERT INTO cuadre_caja (dia, fondo, contado, transferencias, transferencias_sistema, apertura_manana,
+				  sistema, salidas, diferencia, nota, cuadrado_por, fecha)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				ON CONFLICT (dia) DO UPDATE SET fondo = EXCLUDED.fondo, contado = EXCLUDED.contado,
-				  transferencias = EXCLUDED.transferencias, apertura_manana = EXCLUDED.apertura_manana,
+				  transferencias = EXCLUDED.transferencias, transferencias_sistema = EXCLUDED.transferencias_sistema,
+				  apertura_manana = EXCLUDED.apertura_manana,
 				  sistema = EXCLUDED.sistema, salidas = EXCLUDED.salidas, diferencia = EXCLUDED.diferencia,
 				  nota = EXCLUDED.nota, cuadrado_por = EXCLUDED.cuadrado_por, fecha = EXCLUDED.fecha
-				""", Date.valueOf(fecha), fondo, contado, transferencias, manana, actual.sistema().total(),
+				""", Date.valueOf(fecha), fondo, contado, transferencias, sistemaFuera, manana, actual.sistema().total(),
 				actual.totalSalidas(), diferencia, nota, yo.nombre(), Timestamp.from(hora.ahora()));
 		return armarDia(fecha, cargar(fecha, fecha));
 	}
