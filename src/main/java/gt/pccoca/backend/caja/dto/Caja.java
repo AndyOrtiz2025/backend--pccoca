@@ -13,7 +13,12 @@ public final class Caja {
 
 	/** Lo que el sistema registró ese día, separado por de dónde vino. */
 	public record Sistema(BigDecimal ventasPaola, BigDecimal ventasOscar, BigDecimal tramites, BigDecimal servicios,
-			BigDecimal abonos, BigDecimal devoluciones, BigDecimal total) {
+			BigDecimal abonos, BigDecimal devoluciones, BigDecimal total, Cantidades cantidades) {
+	}
+
+	/** Cuántas ventas, trámites y servicios entregados, abonos y diferencias hubo. */
+	public record Cantidades(int ventasPaola, int ventasOscar, int tramites, int servicios, int abonos,
+			int devoluciones) {
 	}
 
 	/** Cuánto movió cada empleado (ventas, trámites o servicios cobrados, abonos y diferencias). */

@@ -93,7 +93,8 @@ class AuthControllerTest extends PruebaApi {
 	@Test
 	void demasiadosFallosDesdeLaMismaRedTambienSeBloquean() throws Exception {
 		for (int i = 0; i < 20; i++) {
-			mvc.perform(post("/api/v1/auth/login").header("X-Forwarded-For", "200.1.2.3")
+			// Inventar la primera IP de la lista no sirve para brincarse el límite: cuenta la última.
+			mvc.perform(post("/api/v1/auth/login").header("X-Forwarded-For", "10.0.0." + i + ", 200.1.2.3")
 					.contentType(MediaType.APPLICATION_JSON)
 					.content("{\"perfil\":\"empleado\",\"usuario\":\"usuario" + i + "\",\"password\":\"x\"}"));
 		}

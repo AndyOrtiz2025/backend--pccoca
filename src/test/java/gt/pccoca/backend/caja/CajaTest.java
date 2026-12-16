@@ -52,6 +52,8 @@ class CajaTest extends PruebaProductos {
 		assertThat(d.get("sistema").get("ventasPaola").asDouble()).isEqualTo(36.0);
 		assertThat(d.get("sistema").get("ventasOscar").asDouble()).isZero();
 		assertThat(d.get("sistema").get("total").asDouble()).isEqualTo(36.0);
+		assertThat(d.get("sistema").get("cantidades").get("ventasPaola").asInt()).isEqualTo(2);
+		assertThat(d.get("sistema").get("cantidades").get("tramites").asInt()).isZero();
 		assertThat(d.get("porEmpleado").get(0).get("nombre").asString()).isEqualTo("Carlos");
 		assertThat(d.get("porEmpleado").get(0).get("ventas").asDouble()).isEqualTo(24.0);
 		assertThat(d.get("porEmpleado").get(1).get("total").asDouble()).isEqualTo(12.0);

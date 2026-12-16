@@ -61,9 +61,16 @@ public final class Panel {
 	public record Movimiento(String nombre, int cantidad, String motivo, String registradoPor) {
 	}
 
+	/** Trámite (Paola) o servicio técnico (Oscar) entregado ese día, con lo que se cobró. */
+	@JsonInclude(JsonInclude.Include.NON_NULL)
+	public record Entregado(UUID id, String cliente, String nombre, BigDecimal cobrado, String entregadoPor,
+			Instant fecha) {
+	}
+
 	/** Resumen de un día, solo con las líneas de quien lo ve. */
 	public record ResumenDia(String dia, BigDecimal total, int ventas, int unidades, List<VentaEmpleado> porEmpleado,
-			List<ProductoDia> productos, List<Movimiento> consumos, List<Movimiento> mermas, int entradas) {
+			List<ProductoDia> productos, List<Movimiento> consumos, List<Movimiento> mermas, int entradas,
+			List<Entregado> entregados) {
 	}
 
 	/** Uno de los 10 más vendidos desde que se usa el sistema (unidades y lo cobrado). */

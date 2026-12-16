@@ -17,9 +17,6 @@ public interface EntradaRepository extends JpaRepository<Entrada, UUID> {
 
 	List<Entrada> findByTipoAndDescartadaFechaIsNullAndFechaGreaterThanEqual(String tipo, Instant desde);
 
-	List<Entrada> findByTipoAndDescartadaFechaIsNullAndFechaGreaterThanEqualAndFechaLessThan(String tipo,
-			Instant desde, Instant hasta);
-
 	long countByTipoAndLeidaFalseAndDescartadaFechaIsNull(String tipo);
 
 	long countByTipoAndFechaGreaterThanEqualAndFechaLessThan(String tipo, Instant desde,
