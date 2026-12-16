@@ -28,3 +28,5 @@ databaseChangeLog:
       file: db/changelog/changes/013-gastos.yaml
   - include:
       file: db/changelog/changes/014-caja.yaml
+  - include:
+      file: db/changelog/changes/015-tramites-de-paola.yaml

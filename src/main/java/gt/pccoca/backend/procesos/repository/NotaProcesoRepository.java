@@ -9,4 +9,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface NotaProcesoRepository extends JpaRepository<NotaProceso, UUID> {
 
 	List<NotaProceso> findByProcesoIdInOrderByFechaAsc(Collection<UUID> procesos);
+
+	void deleteByProcesoId(UUID procesoId);
 }

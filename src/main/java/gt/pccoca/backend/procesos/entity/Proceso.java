@@ -25,6 +25,8 @@ public class Proceso extends BaseEntity {
 	public static final String RECIBIDO = "recibido";
 	public static final String LISTO = "listo";
 	public static final String ENTREGADO = "entregado";
+	public static final String ORIGEN_MOSTRADOR = "mostrador";
+	public static final String ORIGEN_PAOLA = "paola";
 
 	@Column(nullable = false, updatable = false, length = 8)
 	private String tipo;
@@ -74,6 +76,14 @@ public class Proceso extends BaseEntity {
 	private String entregadoPor;
 
 	private Instant archivado;
+
+	/** "mostrador" (vino de una entrada) o "paola" (lo registró ella: lo hizo por su cuenta). */
+	@Column(nullable = false, updatable = false, length = 10)
+	private String origen = ORIGEN_MOSTRADOR;
+
+	/** Lo que el cliente pagó por transferencia: no está en la caja (el cuadre lo descuenta). */
+	@Column(nullable = false, updatable = false, precision = 12, scale = 2)
+	private BigDecimal transferido = BigDecimal.ZERO;
 
 	// ─── Trámite ───
 
@@ -131,6 +141,31 @@ public class Proceso extends BaseEntity {
 		this.accesorios.addAll(e.getAccesorios());
 	}
 
+	/**
+	 * Trámite que Paola hizo por su cuenta. Queda Listo para que el mostrador lo entregue y cobre
+	 * lo que falta, o ya entregado si el cliente le pagó a ella.
+	 */
+	public static Proceso dePaola(String cliente, String telefono, UUID tramiteId, String tramiteNombre,
+			Instant fecha, String pagoEstado, BigDecimal pagoAnticipo, BigDecimal transferido) {
+		Proceso p = new Proceso();
+		p.tipo = Entrada.TRAMITE;
+		p.responsable = ORIGEN_PAOLA;
+		p.origen = ORIGEN_PAOLA;
+		p.clienteNombre = cliente;
+		p.clienteTelefono = telefono;
+		p.fechaIngreso = fecha;
+		p.tramiteId = tramiteId;
+		p.tramiteNombre = tramiteNombre;
+		p.pagoEstado = pagoEstado;
+		p.pagoAnticipo = pagoAnticipo;
+		p.transferido = transferido;
+		return p;
+	}
+
+	public boolean esDePaola() {
+		return ORIGEN_PAOLA.equals(origen);
+	}
+
 	public boolean esTramite() {
 		return Entrada.TRAMITE.equals(tipo);
 	}
@@ -165,6 +200,14 @@ public class Proceso extends BaseEntity {
 
 	public void archivar(Instant fecha) {
 		this.archivado = fecha;
+	}
+
+	public String getOrigen() {
+		return origen;
+	}
+
+	public BigDecimal getTransferido() {
+		return transferido;
 	}
 
 	public String getTipo() {
