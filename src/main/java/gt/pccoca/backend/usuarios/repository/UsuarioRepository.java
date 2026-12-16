@@ -19,4 +19,7 @@ public interface UsuarioRepository extends JpaRepository<Usuario, UUID> {
 	Optional<Usuario> findByCorreoIgnoreCase(String correo);
 
 	List<Usuario> findByRolAndEstadoNot(Rol rol, EstadoUsuario estado);
+
+	/** Incluye eliminados: solo puede haber una cuenta con rol paola y una con rol oscar. */
+	boolean existsByRol(Rol rol);
 }

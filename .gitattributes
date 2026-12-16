@@ -1,2 +1,5 @@
 /mvnw text eol=lf
 *.cmd text eol=crlf
+# Los archivos del servidor van siempre con saltos de línea de Linux (aunque se clonen en Windows).
+/deploy/** text eol=lf
+*.sh text eol=lf

@@ -52,3 +52,12 @@ El reporte de cobertura queda en `target/site/jacoco/index.html`.
 | `prod` | El VPS. Todo sale de variables de entorno; sin ellas no arranca |
 
 Las variables de entorno están explicadas en [`.env.example`](.env.example).
+
+## Producción
+
+PC Coca corre en un solo servidor con Docker (Caddy + frontend + backend + PostgreSQL), con
+respaldos diarios cifrados a Backblaze B2. Todo está en la carpeta [`deploy`](deploy) y la guía
+paso a paso en [`deploy/GUIA-DESPLIEGUE.md`](deploy/GUIA-DESPLIEGUE.md).
+
+Lo que llega a `main` se publica solo como imagen Docker en GitHub Packages (workflow «Imagen
+Docker»); en el servidor se actualiza con `./actualizar.sh`.
