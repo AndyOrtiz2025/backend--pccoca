@@ -5,7 +5,9 @@ import java.util.regex.Pattern;
 
 /**
  * IP de la persona, para el límite de intentos. La manda el BFF de Next.js en X-Forwarded-For
- * (el backend no es accesible desde fuera). Si no viene o no parece una IP, se usa la conexión.
+ * (el backend no es accesible desde fuera). Se toma la última de la lista: es la que agregó el
+ * último servidor de confianza; las primeras las puede escribir cualquiera. Si no viene o no
+ * parece una IP, se usa la conexión.
  */
 public final class IpCliente {
 
@@ -17,9 +19,9 @@ public final class IpCliente {
 	public static String de(HttpServletRequest req) {
 		String cabecera = req.getHeader("X-Forwarded-For");
 		if (cabecera != null) {
-			String primera = cabecera.split(",", 2)[0].trim();
-			if (PATRON_IP.matcher(primera).matches()) {
-				return primera;
+			String ultima = cabecera.substring(cabecera.lastIndexOf(',') + 1).trim();
+			if (PATRON_IP.matcher(ultima).matches()) {
+				return ultima;
 			}
 		}
 		return req.getRemoteAddr();

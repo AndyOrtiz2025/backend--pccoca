@@ -3,14 +3,11 @@ package gt.pccoca.backend.caja.service;
 import gt.pccoca.backend.caja.dto.Caja;
 import gt.pccoca.backend.caja.dto.CuadreRequest;
 import gt.pccoca.backend.catalogos.entity.Tramite;
-import gt.pccoca.backend.catalogos.repository.TramiteRepository;
 import gt.pccoca.backend.devoluciones.entity.Devolucion;
 import gt.pccoca.backend.devoluciones.repository.DevolucionRepository;
 import gt.pccoca.backend.pendientes.entity.PagoCuenta;
 import gt.pccoca.backend.pendientes.repository.PagoCuentaRepository;
-import gt.pccoca.backend.procesos.entity.Entrada;
 import gt.pccoca.backend.procesos.entity.Proceso;
-import gt.pccoca.backend.procesos.repository.EntradaRepository;
 import gt.pccoca.backend.procesos.repository.ProcesoRepository;
 import gt.pccoca.backend.productos.entity.Producto;
 import gt.pccoca.backend.productos.repository.ProductoRepository;
@@ -35,7 +32,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -61,24 +57,20 @@ public class CajaService {
 
 	private final ComprobanteRepository comprobantes;
 	private final DevolucionRepository devoluciones;
-	private final EntradaRepository entradas;
 	private final ProcesoRepository procesos;
 	private final PagoCuentaRepository pagos;
 	private final ProductoRepository productos;
-	private final TramiteRepository tramites;
 	private final JdbcTemplate jdbc;
 	private final HoraGuatemala hora;
 
-	public CajaService(ComprobanteRepository comprobantes, DevolucionRepository devoluciones, EntradaRepository entradas,
+	public CajaService(ComprobanteRepository comprobantes, DevolucionRepository devoluciones,
 			ProcesoRepository procesos, PagoCuentaRepository pagos, ProductoRepository productos,
-			TramiteRepository tramites, JdbcTemplate jdbc, HoraGuatemala hora) {
+			JdbcTemplate jdbc, HoraGuatemala hora) {
 		this.comprobantes = comprobantes;
 		this.devoluciones = devoluciones;
-		this.entradas = entradas;
 		this.procesos = procesos;
 		this.pagos = pagos;
 		this.productos = productos;
-		this.tramites = tramites;
 		this.jdbc = jdbc;
 		this.hora = hora;
 	}
@@ -167,53 +159,16 @@ public class CajaService {
 	}
 
 	/**
-	 * Trámites: lo que el cliente dejó al recibirlo (anticipo, o todo si pagó "Cancelado" y el precio
-	 * es fijo) cuenta ese día; el resto, el día que se entrega. Servicios: al entregar.
+	 * Trámites y servicios cuentan el día que se entregan, con todo lo cobrado (decidido por Andy:
+	 * lo que dejan al recibir un trámite se guarda aparte por si hay que devolverlo).
 	 */
 	private void tramitesYServicios(Instant inicio, Instant fin, List<Movimiento> movs) {
-		List<Entrada> recibidas = entradas.findByTipoAndDescartadaFechaIsNullAndFechaGreaterThanEqualAndFechaLessThan(
-				Entrada.TRAMITE, inicio, fin);
-		List<Proceso> entregados = procesos.findByEntregaFechaGreaterThanEqualAndEntregaFechaLessThan(inicio, fin);
-		Set<UUID> ids = new TreeSet<>();
-		recibidas.stream().map(Entrada::getTramiteId).filter(Objects::nonNull).forEach(ids::add);
-		entregados.stream().map(Proceso::getTramiteId).filter(Objects::nonNull).forEach(ids::add);
-		Map<UUID, BigDecimal> precioFijo = new HashMap<>();
-		for (Tramite t : tramites.findAllById(ids)) {
-			if (t.getPrecio() != null && t.getPrecio().getMonto() != null && t.getPrecio().getMontoMax() == null) {
-				precioFijo.put(t.getId(), t.getPrecio().getMonto());
+		for (Proceso p : procesos.findByEntregaFechaGreaterThanEqualAndEntregaFechaLessThan(inicio, fin)) {
+			if (p.getCobroTotal() != null) {
+				movs.add(new Movimiento(HoraGuatemala.diaDe(p.getEntregaFecha()), p.getEntregadoPor(),
+						p.esTramite() ? Tipo.TRAMITES : Tipo.SERVICIOS, p.getCobroTotal()));
 			}
 		}
-		for (Entrada e : recibidas) {
-			BigDecimal dejo = alRecibir(e.getPagoEstado(), e.getPagoAnticipo(), precioFijo.get(e.getTramiteId()));
-			if (dejo.signum() > 0) {
-				movs.add(new Movimiento(HoraGuatemala.diaDe(e.getFecha()), e.getEnviadaPor(), Tipo.TRAMITES, dejo));
-			}
-		}
-		for (Proceso p : entregados) {
-			if (p.getCobroTotal() == null) {
-				continue;
-			}
-			LocalDate dia = HoraGuatemala.diaDe(p.getEntregaFecha());
-			if (p.esTramite()) {
-				BigDecimal dejo = alRecibir(p.getPagoEstado(), p.getPagoAnticipo(), precioFijo.get(p.getTramiteId()));
-				BigDecimal resto = p.getCobroTotal().subtract(dejo);
-				if (resto.signum() > 0) {
-					movs.add(new Movimiento(dia, p.getEntregadoPor(), Tipo.TRAMITES, resto));
-				}
-			} else {
-				movs.add(new Movimiento(dia, p.getEntregadoPor(), Tipo.SERVICIOS, p.getCobroTotal()));
-			}
-		}
-	}
-
-	static BigDecimal alRecibir(String estado, BigDecimal anticipo, BigDecimal precioFijo) {
-		if ("anticipo".equals(estado) && anticipo != null) {
-			return anticipo;
-		}
-		if ("cancelado".equals(estado) && precioFijo != null) {
-			return precioFijo;
-		}
-		return BigDecimal.ZERO;
 	}
 
 	// ─── Armar el día y el mes ───
@@ -232,10 +187,17 @@ public class CajaService {
 		return suma(movs.stream().filter(m -> m.tipo() == tipo).map(Movimiento::monto).toList());
 	}
 
+	private static int cuantos(List<Movimiento> movs, Tipo tipo) {
+		return (int) movs.stream().filter(m -> m.tipo() == tipo).count();
+	}
+
 	private static Caja.Sistema sistema(List<Movimiento> movs) {
 		return new Caja.Sistema(deTipo(movs, Tipo.VENTAS_PAOLA), deTipo(movs, Tipo.VENTAS_OSCAR),
 				deTipo(movs, Tipo.TRAMITES), deTipo(movs, Tipo.SERVICIOS), deTipo(movs, Tipo.ABONOS),
-				deTipo(movs, Tipo.DEVOLUCIONES), suma(movs.stream().map(Movimiento::monto).toList()));
+				deTipo(movs, Tipo.DEVOLUCIONES), suma(movs.stream().map(Movimiento::monto).toList()),
+				new Caja.Cantidades(cuantos(movs, Tipo.VENTAS_PAOLA), cuantos(movs, Tipo.VENTAS_OSCAR),
+						cuantos(movs, Tipo.TRAMITES), cuantos(movs, Tipo.SERVICIOS), cuantos(movs, Tipo.ABONOS),
+						cuantos(movs, Tipo.DEVOLUCIONES)));
 	}
 
 	private static List<Caja.Empleado> porEmpleado(List<Movimiento> movs) {

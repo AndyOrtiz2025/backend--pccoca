@@ -300,7 +300,28 @@ public class PanelService {
 						.limit(TOP_PRODUCTOS).toList(),
 				movimientosDe(TipoMovimiento.CONSUMO_INTERNO, desde, hasta, suyos, porId),
 				movimientosDe(TipoMovimiento.MERMA, desde, hasta, suyos, porId),
-				(int) entradas.countByTipoAndFechaGreaterThanEqualAndFechaLessThan(tipoDe(rol), desde, hasta));
+				(int) entradas.countByTipoAndFechaGreaterThanEqualAndFechaLessThan(tipoDe(rol), desde, hasta),
+				entregadosDe(rol, desde, hasta));
+	}
+
+	/** Lo que se entregó ese día: Paola sus trámites, Oscar sus servicios técnicos. */
+	private List<Panel.Entregado> entregadosDe(Rol rol, Instant desde, Instant hasta) {
+		return procesos.findByEntregaFechaGreaterThanEqualAndEntregaFechaLessThan(desde, hasta).stream()
+				.filter(p -> p.getResponsable().equals(rol.valor()))
+				.sorted(Comparator.comparing(Proceso::getEntregaFecha))
+				.map(p -> new Panel.Entregado(p.getId(), p.getClienteNombre(), nombreDe(p),
+						p.getCobroTotal() == null ? BigDecimal.ZERO : p.getCobroTotal(), p.getEntregadoPor(),
+						p.getEntregaFecha()))
+				.toList();
+	}
+
+	private static String nombreDe(Proceso p) {
+		if (p.esTramite()) {
+			return p.getTramiteNombre() == null ? "Trámite" : p.getTramiteNombre();
+		}
+		String equipo = Textos.limpiar((p.getEquipo() == null ? "" : p.getEquipo()) + " "
+				+ (p.getMarcaModelo() == null ? "" : p.getMarcaModelo()));
+		return equipo.isBlank() ? "Servicio técnico" : equipo;
 	}
 
 	/** Los 10 productos (suyos) más vendidos desde que se usa el sistema, por unidades. */

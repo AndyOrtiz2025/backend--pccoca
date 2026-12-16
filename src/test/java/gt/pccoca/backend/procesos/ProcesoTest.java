@@ -235,6 +235,17 @@ class ProcesoTest extends PruebaApi {
 
 		mvc.perform(con(carlos, post("/api/v1/procesos/" + proceso + "/entregar"))).andExpect(status().isNoContent());
 		mvc.perform(con(carlos, get("/api/v1/procesos"))).andExpect(jsonPath("$").isEmpty());
+		// El día de la entrega: en el resumen del día de Paola y en el cuadre de caja (con su cantidad).
+		mvc.perform(con(paola, get("/api/v1/dashboard")))
+				.andExpect(jsonPath("$.resumen.entregados[0].nombre").value("NIT por primera vez"))
+				.andExpect(jsonPath("$.resumen.entregados[0].cobrado").value(80.0))
+				.andExpect(jsonPath("$.resumen.entregados[0].entregadoPor").value("Carlos"));
+		mvc.perform(con(oscar, get("/api/v1/dashboard"))).andExpect(jsonPath("$.resumen.entregados").isEmpty());
+		String hoy = java.time.LocalDate.now(java.time.ZoneId.of("America/Guatemala")).toString();
+		mvc.perform(con(paola, get("/api/v1/caja/dias/" + hoy)))
+				.andExpect(jsonPath("$.sistema.tramites").value(80.0))
+				.andExpect(jsonPath("$.sistema.cantidades.tramites").value(1))
+				.andExpect(jsonPath("$.porEmpleado[0].nombre").value("Carlos"));
 		estado(paola, proceso, "en_proceso").andExpect(status().isConflict())
 				.andExpect(jsonPath("$.message").value("Ya se entregó al cliente"));
 		mvc.perform(con(paola, get("/api/v1/historial")))
