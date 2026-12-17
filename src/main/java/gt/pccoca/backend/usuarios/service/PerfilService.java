@@ -1,6 +1,7 @@
 package gt.pccoca.backend.usuarios.service;
 
 import gt.pccoca.backend.auth.service.SesionService;
+import gt.pccoca.backend.productos.service.ImagenService;
 import gt.pccoca.backend.shared.exception.BusinessException;
 import gt.pccoca.backend.shared.security.UsuarioActual;
 import gt.pccoca.backend.usuarios.dto.PerfilRequest;
@@ -8,11 +9,12 @@ import gt.pccoca.backend.usuarios.dto.UsuarioVista;
 import gt.pccoca.backend.usuarios.entity.Usuario;
 import gt.pccoca.backend.usuarios.repository.UsuarioRepository;
 import java.util.Locale;
+import java.util.UUID;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Mi perfil (Paola y Oscar): nombre, correo para recuperar la contraseña, teléfono y contraseña. */
+/** Mi perfil (Paola y Oscar): nombre, correo para recuperar la contraseña, teléfono, foto y contraseña. */
 @Service
 public class PerfilService {
 
@@ -23,11 +25,14 @@ public class PerfilService {
 	private final UsuarioRepository usuarios;
 	private final SesionService sesiones;
 	private final PasswordEncoder encoder;
+	private final ImagenService fotos;
 
-	public PerfilService(UsuarioRepository usuarios, SesionService sesiones, PasswordEncoder encoder) {
+	public PerfilService(UsuarioRepository usuarios, SesionService sesiones, PasswordEncoder encoder,
+			ImagenService fotos) {
 		this.usuarios = usuarios;
 		this.sesiones = sesiones;
 		this.encoder = encoder;
+		this.fotos = fotos;
 	}
 
 	@Transactional(readOnly = true)
@@ -64,6 +69,25 @@ public class PerfilService {
 		ReglasUsuario.validarNueva(nueva, confirmar);
 		cuenta.setContrasenaHash(encoder.encode(nueva));
 		sesiones.cerrarOtras(cuenta.getId(), yo.sesionId());
+	}
+
+	/** Pone o cambia la foto (JPG, PNG o WebP de hasta 2 MB). La anterior se borra. */
+	@Transactional
+	public UsuarioVista cambiarFoto(UsuarioActual yo, byte[] foto) {
+		Usuario cuenta = cuenta(yo);
+		UUID anterior = cuenta.getFotoId();
+		cuenta.setFotoId(fotos.guardar(foto));
+		fotos.borrarDespues(anterior);
+		return UsuarioVista.de(cuenta);
+	}
+
+	@Transactional
+	public UsuarioVista quitarFoto(UsuarioActual yo) {
+		Usuario cuenta = cuenta(yo);
+		UUID anterior = cuenta.getFotoId();
+		cuenta.setFotoId(null);
+		fotos.borrarDespues(anterior);
+		return UsuarioVista.de(cuenta);
 	}
 
 	private Usuario cuenta(UsuarioActual yo) {

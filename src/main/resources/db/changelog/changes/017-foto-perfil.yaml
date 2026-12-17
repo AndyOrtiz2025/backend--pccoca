@@ -1,0 +1,11 @@
+# Foto de perfil de Paola y Oscar. La foto va en la misma tabla que las de productos (imagen) y se
+# sirve igual por /api/v1/imagenes/{id}: la ve cualquiera con sesión.
+databaseChangeLog:
+  - changeSet:
+      id: 017-01-foto-perfil
+      author: andy
+      changes:
+        - sql:
+            sql: >
+              ALTER TABLE usuario ADD COLUMN foto_id UUID;
+              ALTER TABLE usuario ADD CONSTRAINT fk_usuario_foto FOREIGN KEY (foto_id) REFERENCES imagen (id);
