@@ -32,3 +32,5 @@ databaseChangeLog:
       file: db/changelog/changes/015-tramites-de-paola.yaml
   - include:
       file: db/changelog/changes/016-pagara-despues.yaml
+  - include:
+      file: db/changelog/changes/017-foto-perfil.yaml

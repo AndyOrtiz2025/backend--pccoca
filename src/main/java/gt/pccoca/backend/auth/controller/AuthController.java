@@ -44,7 +44,7 @@ public class AuthController {
 	/** La sesión actual (no la renueva: es una lectura). */
 	@GetMapping("/sesion")
 	public SesionResponse sesion(@AuthenticationPrincipal UsuarioActual yo) {
-		return SesionResponse.de(yo);
+		return sesiones.vista(yo);
 	}
 
 	/** El navegador avisa que una persona hizo clic o escribió: renueva la sesión. */

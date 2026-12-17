@@ -82,7 +82,8 @@ if [ -s /home/pccoca/.ssh/authorized_keys ]; then
 PasswordAuthentication no
 PermitRootLogin no
 SSH
-	systemctl reload ssh
+	# Ubuntu 24.04 enciende SSH al conectarse (ssh.socket): si no está corriendo, la regla aplica en la próxima entrada.
+	systemctl try-reload-or-restart ssh.service || true
 	echo "    Listo: desde ahora se entra con: ssh pccoca@IP-DEL-SERVIDOR"
 else
 	echo "    AVISO: no encontré tu llave SSH; la entrada con contraseña sigue activa."

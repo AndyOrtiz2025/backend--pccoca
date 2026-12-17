@@ -7,6 +7,7 @@ import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.UUID;
 
 /** Cuenta para entrar al sistema. La contraseña solo se guarda como hash BCrypt. */
 @Entity
@@ -46,6 +47,10 @@ public class Usuario extends BaseEntity {
 
 	@Column(name = "ultimo_ingreso")
 	private Instant ultimoIngreso;
+
+	/** Foto de perfil (solo Paola y Oscar), en la tabla imagen. */
+	@Column(name = "foto_id")
+	private UUID fotoId;
 
 	protected Usuario() {
 	}
@@ -131,5 +136,13 @@ public class Usuario extends BaseEntity {
 
 	public void setUltimoIngreso(Instant ultimoIngreso) {
 		this.ultimoIngreso = ultimoIngreso;
+	}
+
+	public UUID getFotoId() {
+		return fotoId;
+	}
+
+	public void setFotoId(UUID fotoId) {
+		this.fotoId = fotoId;
 	}
 }
