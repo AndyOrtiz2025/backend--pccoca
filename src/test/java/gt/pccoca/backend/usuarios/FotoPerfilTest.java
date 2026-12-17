@@ -20,8 +20,9 @@ class FotoPerfilTest extends PruebaApi {
 	private static final byte[] PNG = { (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, 4 };
 
 	private ResultActions subir(String token, byte[] foto) throws Exception {
-		return mvc.perform(con(token, multipart(HttpMethod.PUT, "/api/v1/perfil/foto")
-				.file(new MockMultipartFile("foto", "yo.png", "image/png", foto))));
+		return mvc.perform(multipart(HttpMethod.PUT, "/api/v1/perfil/foto")
+				.file(new MockMultipartFile("foto", "yo.png", "image/png", foto))
+				.header("Authorization", "Bearer " + token));
 	}
 
 	private int imagenes() {
