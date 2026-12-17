@@ -5,15 +5,11 @@ import gt.pccoca.backend.productos.dto.ProductoRequest;
 import gt.pccoca.backend.productos.dto.ProductoResponse;
 import gt.pccoca.backend.productos.dto.ProductoVenta;
 import gt.pccoca.backend.productos.entity.Categoria;
-import gt.pccoca.backend.productos.entity.Imagen;
 import gt.pccoca.backend.productos.entity.Producto;
-import gt.pccoca.backend.productos.repository.ImagenRepository;
 import gt.pccoca.backend.productos.repository.ProductoRepository;
 import gt.pccoca.backend.proveedores.repository.ProveedorRepository;
 import gt.pccoca.backend.shared.Textos;
 import gt.pccoca.backend.shared.exception.BusinessException;
-import gt.pccoca.backend.shared.media.MediaStorageService;
-import gt.pccoca.backend.shared.media.TipoArchivo;
 import gt.pccoca.backend.shared.money.Dinero;
 import gt.pccoca.backend.shared.security.UsuarioActual;
 import java.math.BigDecimal;
@@ -30,8 +26,6 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Productos: Paola administra Librería y Varios; Oscar, Tecnología. Cada uno solo ve y toca lo
@@ -41,20 +35,17 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Service
 public class ProductoService {
 
-	public static final int MAX_BYTES_FOTO = 2 * 1024 * 1024;
+	public static final int MAX_BYTES_FOTO = ImagenService.MAX_BYTES;
 	public static final String CODIGO_PARECIDO = "NOMBRE_PARECIDO";
 
 	private final ProductoRepository productos;
-	private final ImagenRepository imagenes;
+	private final ImagenService fotos;
 	private final ProveedorRepository proveedores;
-	private final MediaStorageService archivos;
 
-	public ProductoService(ProductoRepository productos, ImagenRepository imagenes, ProveedorRepository proveedores,
-			MediaStorageService archivos) {
+	public ProductoService(ProductoRepository productos, ImagenService fotos, ProveedorRepository proveedores) {
 		this.productos = productos;
-		this.imagenes = imagenes;
+		this.fotos = fotos;
 		this.proveedores = proveedores;
-		this.archivos = archivos;
 	}
 
 	/** Ya hay un producto con un nombre igual o parecido: se avisa con la lista (409). */
@@ -297,31 +288,11 @@ public class ProductoService {
 		}
 	}
 
-	/** Guarda la foto revisando que de verdad sea JPG, PNG o WebP (por su contenido). */
 	private UUID guardarFoto(byte[] foto) {
-		if (foto.length > MAX_BYTES_FOTO) {
-			throw new BusinessException(HttpStatus.CONTENT_TOO_LARGE, "ARCHIVO_MUY_GRANDE", "La foto pesa más de 2 MB");
-		}
-		String tipo = TipoArchivo.detectar(foto);
-		if (!TipoArchivo.esImagen(tipo)) {
-			throw BusinessException.badRequest("TIPO_ARCHIVO", "La foto debe ser JPG, PNG o WebP");
-		}
-		Imagen imagen = imagenes.save(new Imagen(tipo, foto.length));
-		archivos.guardar(Imagen.CARPETA, imagen.getId(), foto);
-		return imagen.getId();
+		return fotos.guardar(foto);
 	}
 
-	/** La foto anterior se borra cuando el cambio ya quedó guardado (si falla, se conserva). */
 	private void borrarFotoDespues(UUID imagenId) {
-		if (imagenId == null) {
-			return;
-		}
-		imagenes.deleteById(imagenId);
-		TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-			@Override
-			public void afterCommit() {
-				archivos.borrar(Imagen.CARPETA, imagenId);
-			}
-		});
+		fotos.borrarDespues(imagenId);
 	}
 }

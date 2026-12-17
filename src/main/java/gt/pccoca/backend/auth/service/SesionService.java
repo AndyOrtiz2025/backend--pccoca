@@ -1,5 +1,6 @@
 package gt.pccoca.backend.auth.service;
 
+import gt.pccoca.backend.auth.dto.SesionResponse;
 import gt.pccoca.backend.auth.entity.Sesion;
 import gt.pccoca.backend.auth.repository.SesionRepository;
 import gt.pccoca.backend.shared.security.JwtProperties;
@@ -146,5 +147,11 @@ public class SesionService {
 		} catch (IllegalArgumentException ex) {
 			return null;
 		}
+	}
+
+	/** La sesión como la ve el front, con la foto de perfil al día. */
+	@Transactional(readOnly = true)
+	public SesionResponse vista(UsuarioActual yo) {
+		return SesionResponse.de(yo, usuarios.findById(yo.id()).map(Usuario::getFotoId).orElse(null));
 	}
 }
